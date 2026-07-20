@@ -1,62 +1,61 @@
 # Zen
 
-**Calm CPU/RAM audit and cleanup for AI-agent workflows.**
+[![tests](https://github.com/dodge1218/zen/actions/workflows/tests.yml/badge.svg)](https://github.com/dodge1218/zen/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 
-AI agents now spawn shells, browsers, Docker containers, test runners, repo
-scans, local models, and nested agents. Those workloads often outlive the task
-that created them. The result is familiar: hot CPUs, full swap, stuck browsers,
-orphan containers, and no obvious answer to "what is safe to kill?"
+**Find and stop stale AI-agent work without killing the wrong thing.**
 
-Zen gives agent-spawned work a lifecycle:
+Agent runs can leave behind shells, browsers, containers, test loops, repo
+scans, local model processes, and sometimes other agents. Zen helps identify
+which work is still active and which Zen-owned work is safe to stop.
+
+Zen is a small Linux CLI for that problem. It audits CPU, RAM, swap, processes,
+Docker, and leases created by Zen, then shows what is safe to stop and what it
+will leave alone.
 
 ```text
 audit -> classify -> protect -> lease -> clean
 ```
 
-The default command is intentionally boring:
+The default command is intentionally non-destructive:
 
 ```bash
 zen clean
 ```
 
-It audits CPU, RAM, swap, workload buckets, and cleanup candidates. It does not
-change the machine.
+That command is read-only: it reports pressure, workload buckets, cleanup
+candidates, and safety gates without killing processes or stopping containers.
 
-## Why It Exists
+## What It Is
 
-Traditional developer machines assumed the human knew what was running. Agentic
-developer workflows break that assumption: agents launch tools recursively, run
-browser automation, start containers, kick off test/build loops, and leave
-background work behind.
+Zen is not a RAM booster, generic process killer, or desktop cleaner. It tracks
+agent-spawned work and only cleans up work it can prove it owns:
 
-Zen is not a RAM booster or a generic process killer. It is a small local
-control plane for agent workload hygiene.
+- group observed Linux processes into heuristic workload buckets such as
+  agents, browsers, Docker/Kubernetes-related commands, terminals, build tools,
+  services, kernel/system work, and other processes
+- protect known browser, terminal, desktop/session, local model, and agent CLI
+  process patterns by default, with policy hooks for local additions
+- run new work with TTL leases
+- stop only expired Zen-owned process groups after re-checking the recorded
+  root process identity and process group
+- label Docker runs with Zen ownership and expiry metadata
+- keep local JSONL events and short pressure history
+- emit default-redacted JSON reports for automation, debugging, or local handoff
+- attempt to enforce optional CPU/RAM/process-count budgets through
+  `systemd-run --user --scope` or writable delegated cgroup v2, and mark
+  budgets advisory when enforcement is unavailable
 
-## Features
+Zen is deliberately conservative: it may report unknown work, but execution
+paths are limited to expired work that Zen owns and can re-identify.
 
-- CPU/RAM/swap pressure audit
-- process and Docker visibility
-- workload buckets: agents, browsers, Docker/Kubernetes, terminals, desktop,
-  build tools, services, kernel/system, and other work
-- plain-English recommendations
-- explainable cleanup gates for safe, blocked, and review-only actions
-- dry-run cleanup by default
-- protected browsers, terminals, desktop processes, and active LLM sessions
-- leases with TTLs for agent/build/test work
-- foreground TTL reaper for expired owned leases
-- Docker container launcher with Zen ownership and TTL labels
-- locked, atomic lease-state writes with corrupt-file quarantine
-- rotating local JSONL event log for lifecycle and cleanup actions
-- compact pressure history snapshots for after-the-fact swap review
-- observe-only adoption for already-running processes
-- CPU/RAM/process-count budgets via systemd-run when available
-- guarded swap refresh helper with RAM-headroom checks
-- machine-readable JSON output for automation
-- safety tests that prove stale, forged, and non-owned process kills are blocked
+Zen is early-stage local tooling for Linux developer workstations. Its execution
+paths are intentionally narrow and test-covered before being expanded.
 
 ## Install
 
-From a checkout:
+From source:
 
 ```bash
 git clone https://github.com/dodge1218/zen.git
@@ -74,12 +73,12 @@ PYTHONPATH=. python3 -m zen.cli clean
 
 ```bash
 zen status
+zen doctor
 zen clean
 zen clean --json
-zen clean --json --verbose
 ```
 
-Example:
+Example output shape:
 
 ```text
 CPU/RAM audit:
@@ -89,22 +88,22 @@ CPU/RAM audit:
   swap used: 3.1 GiB / 10.0 GiB (31.0%)
 
   by workload:
-    agents       cpu= 120.0% rss=  1.2 GiB swap=512.0 MiB procs=8
-    browsers     cpu=  15.0% rss=  2.8 GiB swap=300.0 MiB procs=24
-    docker/kube  cpu=  10.0% rss=600.0 MiB swap= 20.0 MiB procs=12
+    agents       cpu=120.0% rss=1.2 GiB swap=512.0 MiB procs=8
+    browsers     cpu= 15.0% rss=2.8 GiB swap=300.0 MiB procs=24
+    docker/kube  cpu= 10.0% rss=600.0 MiB swap= 20.0 MiB procs=12
 
   recommendations:
     [review] Agent CPU is the top pressure source; inspect active runs before stopping anything.
-    [protect] Browsers are large but protected; Zen will not close tabs or browser processes.
+    [protect] Browsers are large but protected; Zen cleanup does not close browser tabs or browser processes by default.
 ```
 
 ## Command Map
 
 ```bash
 zen status                         # pressure summary
-zen doctor                         # top offenders + cleanup plan
-zen explain                        # explain why each cleanup action is gated
-zen explain --json                 # machine-readable action gate report
+zen doctor                         # resource summary and proposed actions
+zen explain                        # why each cleanup action is gated
+zen explain --json                 # JSON explanation of cleanup gates
 zen clean                          # CPU/RAM audit + dry-run cleanup
 zen clean --json                   # machine-readable audit, never executes
 zen clean --execute                # execute only Zen-owned expired leases
@@ -112,65 +111,65 @@ zen clean --execute --allow-docker # additionally allow Zen-owned Docker stops
 zen ps --top 25                    # hot processes
 zen swap                           # processes using swap
 zen swap-refresh                   # explain swapoff/swapon safety gates
-zen swap-refresh --execute         # refresh swap only when RAM headroom is safe
+zen swap-refresh --execute         # refresh swap after a RAM-headroom gate passes
 zen docker                         # container classification
 zen docker-run --ttl 30m IMAGE     # run labeled Docker container
-zen docker-run --ttl 30m --mem 1g --cpu 1 --pids 128 IMAGE
-zen watch                          # live pressure loop
+zen run --ttl 30m -- command       # run command under a Zen-owned TTL lease
+zen adopt PID --ttl 30m            # observe-only lease for existing process
 zen reap                           # continuously enforce expired owned leases
 zen reap --once                    # one TTL enforcement pass
 zen leases                         # active Zen leases
 zen events                         # recent lifecycle/cleanup events
-zen history --record               # record one pressure history snapshot
-zen history --json                 # show recent pressure history
-zen report                         # redacted host report for fleet collection
-zen run --ttl 30m -- command       # run command under a killable Zen lease
-zen adopt PID --ttl 30m            # observe-only lease for existing process
+zen history --record               # record one pressure snapshot
+zen history --json                 # show pressure history
+zen report                         # redacted host report
 zen config --init                  # create editable policy config
 ```
 
 ## Safety Model
 
-Zen can report unknown work, but it can only kill owned work.
-
-Default safety rules:
+Zen only kills through a narrow path:
 
 - `zen clean` is dry-run.
 - `zen clean --json` is read-only and cannot be combined with `--execute`.
-- `zen clean --execute` can kill only expired leases with verified process
+- `zen clean --execute` can stop only expired leases with verified process
   identity.
 - `zen adopt PID` is observe-only unless `--allow-kill` is explicit.
-- Docker cleanup requires both Zen ownership labels and `--allow-docker`.
-- Heuristic matches are review-only; they are never enough to kill a process.
+- Docker cleanup requires Zen ownership labels, expiry labels, and
+  `--allow-docker`.
+- Heuristic matches only get reported. They are never enough to kill a process.
 - Browsers, terminals, desktop/session processes, and active LLM sessions are
   protected by default.
 
-The safety suite validates these invariants with real subprocesses.
+Classification and protection are policy-driven heuristics. Unknown tools,
+renamed binaries, unusual terminal/browser builds, or custom agent launchers may
+need entries in `~/.config/zen/policy.json`.
+
+The test suite uses real subprocesses for process-safety checks and unit-level
+coverage for Docker gates, JSON read-only behavior, event logging, history
+logging, and swap-refresh headroom checks.
+
+Run it:
+
+```bash
+PYTHONPATH=. python3 -m unittest discover -s tests -v
+```
 
 ## Leases
 
-Launch future work with a TTL:
+Run future work with a TTL:
 
 ```bash
 zen run --class test --ttl 30m -- pytest
 zen run --class agent-scan --ttl 45m -- codex exec "scan this repository"
 ```
 
-When a Zen-owned lease expires, `zen clean --execute` or `zen reap` may stop
-its process group. Before signaling, Zen re-checks the process UID, process
+When a Zen-owned lease expires, `zen clean --execute` or `zen reap` can stop its
+process group. Before sending a signal, Zen re-checks the process UID, process
 group, session, and Linux start-time tick recorded in the lease. Stale or
-hand-edited lease state becomes review-only.
+hand-edited lease state is reported but not killed.
 
-Run the foreground reaper when you want TTLs enforced continuously:
-
-```bash
-zen reap --interval 5
-```
-
-`zen reap` only executes expired lease actions. Heuristic process matches and
-Docker/container actions remain out of scope.
-
-Launch Docker work with Zen labels:
+Run Docker work with Zen labels:
 
 ```bash
 zen docker-run --ttl 30m --name test-db postgres:16
@@ -180,122 +179,48 @@ zen docker-run --ttl 30m --mem 1g --cpu 1 --pids 128 redis:7
 Only expired containers launched with Zen ownership and expiry labels are
 eligible for `zen clean --execute --allow-docker`.
 
-Inspect recent lifecycle and cleanup events:
+Zen does not manage Kubernetes resources directly. Kubernetes-related pressure
+is currently process/container visibility, not cluster object lifecycle
+management.
 
-```bash
-zen events
-zen events --json --limit 50
-```
+## Budgets
 
-Record and inspect pressure history when you want evidence for what changed
-over time:
-
-```bash
-zen history --record
-zen history
-zen history --json --limit 20
-```
-
-History snapshots are compact and redacted by design: pressure, memory/swap,
-workload buckets, and top process summaries without command lines or cwd.
-
-Generate a redacted machine report for fleet collection or support handoff:
-
-```bash
-zen report > zen-report.json
-```
-
-Reports include host pressure, workload buckets, cleanup candidates, leases,
-recent events, and recent history. Host name, lease commands, cwd values, and
-audit command lines are redacted by default. Use `--verbose` only for trusted
-local debugging.
-
-Refresh swap only after Zen proves enough RAM is available to absorb swapped
-pages plus a headroom buffer:
-
-```bash
-zen swap-refresh
-zen swap-refresh --execute
-```
-
-Execution uses `sudo -n swapoff -a` followed by `sudo -n swapon -a`, so it
-fails fast instead of hanging on a password prompt.
-
-Run the reaper through systemd user units:
-
-```bash
-cp packaging/systemd/zen-reap.service ~/.config/systemd/user/
-systemctl --user enable --now zen-reap.service
-```
-
-The same folder includes a timer for periodic `zen history --record` snapshots.
-Details: [docs/SYSTEMD.md](docs/SYSTEMD.md)
-
-Budget metadata can be recorded now:
+Leases can also carry resource budgets:
 
 ```bash
 zen run --class eval --ttl 2h --mem 8g --cpu 4 --pids 128 -- command
 ```
 
 When `systemd-run --user --scope` is available, Zen runs budgeted commands in a
-transient systemd scope with `MemoryMax`, `CPUQuota`, and `TasksMax` properties.
-If systemd is unavailable or disabled with `ZEN_DISABLE_SYSTEMD=1`, Zen tries a
-direct cgroup v2 backend when the current cgroup is delegated and writable. If
-neither backend is available, the command still runs and the lease records that
-budgets were advisory. Set `ZEN_DISABLE_CGROUP=1` to force advisory fallback.
+transient systemd scope with `MemoryMax`, `CPUQuota`, and `TasksMax`. If systemd
+is unavailable, Zen tries a delegated cgroup v2 backend. If neither backend is
+available, the command still runs and the lease records that Zen could not
+enforce the budgets.
 
-## JSON Output
+`zen swap-refresh --execute` is still a system-wide swap operation. Review the
+plan before execution, especially on production, remote, or shared hosts.
 
-```bash
-zen clean --json
-```
+Redacted reports hide commands, cwd, hostnames, and container details by
+default, but they may still include operational metadata such as PIDs, tags,
+platform data, and action reasons.
 
-The JSON payload includes pressure, load, memory/swap, workload buckets,
-recommendations, top CPU, top memory, cleanup candidates, and containers.
-Potentially sensitive local details are redacted by default; pass
-`--verbose` only when the output will stay local.
+## Docs
 
-Schema: [docs/JSON_SCHEMA.md](docs/JSON_SCHEMA.md)
-
-## Configuration
-
-Create an editable policy file:
-
-```bash
-zen config --init
-```
-
-Default path:
-
-```text
-~/.config/zen/policy.json
-```
-
-The config can extend protected command patterns, disposable container review
-patterns, ephemeral workload patterns, and pressure thresholds.
-
-## Tests
-
-```bash
-PYTHONPATH=. python3 -m unittest discover -s tests -v
-```
-
-Current safety coverage verifies:
-
-- non-owned process kills are blocked before signal delivery
-- forged/stale process identities are blocked before signal delivery
-- adopted leases without `--allow-kill` survive cleanup
-- Zen-owned expired leases can be stopped
-- `zen reap` stops expired owned leases but leaves observe-only leases alive
-- Docker stops require Zen ownership plus expiry labels and `--allow-docker`
-- lifecycle and cleanup events are written to `events.jsonl`
-- pressure history snapshots are written to `history.jsonl`
-- heuristic ephemeral matches are review-only
-- `zen clean --json --execute` is rejected
-- swap refresh refuses to execute without enough RAM headroom
+- [Safety model](docs/SAFETY.md)
+- [Browser/session safety](docs/BROWSER_SAFETY.md)
+- [JSON schema](docs/JSON_SCHEMA.md)
+- [systemd units](docs/SYSTEMD.md)
+- [Product notes](docs/PRD.md)
+- [Market map](docs/MARKET_COMPETITORS.md)
 
 ## Non-Goals
 
-Zen does not create more RAM, replace Linux memory management, or magically make
-large models smaller. It makes AI-agent compute accountable so abandoned work
-stops squatting on CPUs, RAM, swap, browsers, Docker, and runners.
+Zen is Linux-only today. It relies on `/proc`, POSIX process groups, optional
+`systemd-run --user`, optional cgroup v2, and the Docker CLI when Docker
+features are used. macOS, Windows, WSL, containers, and locked-down CI hosts may
+have partial or unsupported behavior.
+
+Zen does not create more RAM, replace Linux memory management, or make large
+models smaller. It does not prove that a workload is abandoned. It records
+ownership and expiry metadata for agent work so expired Zen-owned processes,
+containers, and runners can be reviewed or stopped safely.

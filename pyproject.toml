@@ -1,11 +1,16 @@
 [project]
 name = "zen-agent"
 version = "0.1.0"
-description = "Calm CPU/RAM audit and cleanup for AI-agent workflows."
+description = "Conservative Linux process, Docker, and resource cleanup for AI-agent workflows."
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+  { name = "Ryan Brubeck" },
+]
 requires-python = ">=3.10"
 dependencies = []
+keywords = ["ai-agents", "cli", "linux", "process-management", "systems"]
 classifiers = [
   "Environment :: Console",
   "Intended Audience :: Developers",
@@ -14,6 +19,11 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: System :: Systems Administration",
 ]
+
+[project.urls]
+Homepage = "https://github.com/dodge1218/zen"
+Repository = "https://github.com/dodge1218/zen"
+Issues = "https://github.com/dodge1218/zen/issues"
 
 [project.scripts]
 zen = "zen.cli:main"
