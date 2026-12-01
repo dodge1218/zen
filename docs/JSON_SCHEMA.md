@@ -208,3 +208,61 @@ Known risk values:
 
 Container presence in JSON does not imply Zen will stop it. Docker cleanup
 requires Zen ownership/expiry labels and `zen clean --execute --allow-docker`.
+
+## Runtime audit
+
+`zen runtime-audit record` accepts one schema version 1 JSON object on
+stdin. Omit `ts` to use the local clock, or omit `session_id` to inherit
+`ZEN_RUNTIME_SESSION_ID` when present. `zen runtime-audit show --input FILE`
+reads existing JSONL exports in place and requires timestamps and session
+IDs on those rows. Supply `--input` more than once to review multiple sources.
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | Integer `1`. Defaults to `1`. |
+| `ts` | Unix timestamp in seconds, optionally fractional. |
+| `source` | Producer identifier such as `agent-gateway`. Zen uses `zen` for local launcher events. |
+| `session_id` | Correlation identifier reused across producers for the same run. |
+| `call_id` | Optional correlation identifier reused for related events within the run. |
+| `category`, `action` | Required event type and operation. See the table below. |
+| `outcome` | `attempted`, `observed`, `allowed`, `blocked`, or `failed`. Use `blocked` for an explicit policy denial and `failed` for operational errors. |
+| `policy` | Identifier of the policy or gate. Required for `blocked`. |
+| `target` | Optional short metadata identifier. For network events use a bare hostname or IP address. Excluded for secret and file events. |
+| `resource_id` | Optional opaque UUID. Use a randomly assigned reference for a secret or file. Zen uses the lease UUID for its observed start event. |
+| `port` | Optional integer from 1 to 65535 when a network target is present. |
+| `exit_code` | Optional integer on a session end. Negative values indicate a signal for Zen-launched runs. |
+
+| Category | Actions |
+| --- | --- |
+| `session` | `start`, `end` |
+| `tool` | `call` |
+| `network` | `connect`, `resolve`, `request` |
+| `secret` | `read`, `inject`, `create`, `rotate`, `revoke`, `delete` |
+| `skill` | `load`, `invoke`, `install`, `remove` |
+| `mcp` | `discover`, `connect`, `call`, `read` |
+| `package` | `resolve`, `install`, `update`, `remove`, `load` |
+| `file` | `read`, `write`, `delete`, `execute` |
+| `process` | `start`, `end` |
+| `approval` | `request`, `grant`, `deny` |
+| `policy` | `check`, `change` |
+
+The local journal lives at `$ZEN_STATE_DIR/runtime-audit.jsonl` or
+`~/.local/state/zen/runtime-audit.jsonl`. Zen creates it with owner-only
+permissions and holds a file lock when appending or reading it. The journal
+grows until an operator archives it. Use trusted local inputs. Keep named
+destinations and inventory identifiers in mind when sharing report output.
+Zen validates the metadata shape but cannot tell whether a syntactically
+valid identifier contains sensitive information.
+
+`show --json` returns `schema_version`, input coverage (`inputs`), counts by
+producer across readable inputs (`sources`), active `filters`, and filtered
+`matched`, `sessions`, `by_category`, `by_outcome`, and `events`. The event
+list is newest first and limited by `--limit`. Counts include all matching
+rows, including multiple records for the same call or launch. Coverage counts
+include malformed rows that were skipped. Unreadable inputs produce a nonzero
+exit status while still reporting available data. Copied exports can duplicate
+events, so point Zen at one copy of each feed.
+
+Local launcher events reflect what Zen observed. Producer events reflect
+what the producer reported. The report has no way to verify that a producer
+saw every call or that a missing session end means the process is still alive.

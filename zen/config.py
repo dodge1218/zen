@@ -67,10 +67,11 @@ class Policy:
     thresholds: Thresholds = field(default_factory=Thresholds)
 
 
-def state_dir() -> Path:
+def state_dir(*, create: bool = True) -> Path:
     override = os.environ.get("ZEN_STATE_DIR")
     path = Path(override).expanduser() if override else Path.home() / ".local" / "state" / "zen"
-    path.mkdir(parents=True, exist_ok=True)
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
     return path
 
 

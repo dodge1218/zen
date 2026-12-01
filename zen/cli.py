@@ -10,8 +10,9 @@ import shlex
 import socket
 import sys
 import time
+from uuid import uuid4
 
-from . import __version__
+from . import __version__, runtime_audit, smoke
 from .actions import execute_action
 from .audit import CleanAudit, recommendations, summarize_processes
 from .config import default_policy, policy_path, write_default_policy
@@ -26,7 +27,7 @@ from .util import fmt_kb, parse_ttl, run_cmd
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="zen", description="Calm CPU/RAM audit and cleanup for AI workflows.")
+    parser = argparse.ArgumentParser(prog="zen", description="Resource cleanup and runtime audit for AI workflows.")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("status", help="Show current pressure summary.")
@@ -62,6 +63,10 @@ def main(argv: list[str] | None = None) -> int:
     events_p = sub.add_parser("events", help="Show recent Zen events.")
     events_p.add_argument("--limit", type=int, default=20)
     events_p.add_argument("--json", action="store_true")
+    runtime_p = sub.add_parser("runtime-audit", help="Record or review agent runtime metadata.")
+    runtime_audit.add_arguments(runtime_p)
+    smoke_p = sub.add_parser("smoke", help="Smoke-test a prompt or program in a disposable Docker sandbox.")
+    smoke.add_arguments(smoke_p)
     history_p = sub.add_parser("history", help="Record or show pressure history snapshots.")
     history_p.add_argument("--record", action="store_true", help="Record one pressure snapshot.")
     history_p.add_argument("--limit", type=int, default=10)
@@ -103,6 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     run_p.add_argument("--cpu", type=float, help="CPU core limit for systemd-backed runs, e.g. 1.5.")
     run_p.add_argument("--pids", type=int, help="Process-count limit for systemd-backed runs.")
     run_p.add_argument("--force", action="store_true", help="Start even when current pressure is red or black.")
+    run_p.add_argument("--runtime-audit", action="store_true", help="Record session lifecycle and pass a session ID to the child.")
     run_p.add_argument("command", nargs=argparse.REMAINDER)
 
     adopt_p = sub.add_parser("adopt", help="Attach a lease to an already-running process.")
@@ -123,6 +129,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("leases", help="List active leases.")
 
     args = parser.parse_args(argv)
+    if args.cmd == "runtime-audit":
+        return runtime_audit.run_cli(args)
+    if args.cmd == "smoke":
+        return smoke.run_cli(args)
     policy = default_policy()
 
     if args.cmd == "status":
@@ -662,11 +672,13 @@ def cmd_run(args) -> int:
     if not command:
         print("zen run requires a command", file=sys.stderr)
         return 2
+    session_id = uuid4().hex if args.runtime_audit else None
     policy = default_policy()
     memory = read_memory()
     load1, _, _ = load_average()
     level = pressure_level(memory, load1, policy)
     if level in {"red", "black"} and not args.force:
+        runtime_audit.record_launch(session_id, "start", "blocked", policy="host-pressure")
         print(f"refusing to start lease while pressure is {level}; pass --force to override", file=sys.stderr)
         return 75
     ttl = parse_ttl(args.ttl)
@@ -676,7 +688,17 @@ def cmd_run(args) -> int:
     except ValueError as exc:
         print(f"invalid budget: {exc}", file=sys.stderr)
         return 2
-    proc = popen_run_spec(spec)
+    if session_id is None:
+        proc = popen_run_spec(spec)
+    else:
+        env = {**os.environ, runtime_audit.SESSION_ENV: session_id}
+        runtime_audit.record_launch(session_id, "start", "attempted")
+        try:
+            proc = popen_run_spec(spec, env=env)
+        except OSError as exc:
+            runtime_audit.record_launch(session_id, "start", "failed")
+            print(f"zen run: launch failed: {exc.strerror}", file=sys.stderr)
+            return 1
     lease = create_lease(
         args.klass,
         command,
@@ -688,6 +710,7 @@ def cmd_run(args) -> int:
         budget=budget,
         runtime=spec.runtime,
     )
+    runtime_audit.record_launch(session_id, "start", "observed", resource_id=lease.id)
     print(f"lease {lease.id} pid={lease.pid} pgid={lease.pgid} class={lease.klass}")
     if lease.budget:
         status = "enforced" if lease.runtime.get("budgets_enforced") else "advisory"
@@ -695,7 +718,9 @@ def cmd_run(args) -> int:
         if lease.runtime.get("fallback_reason"):
             print(f"budget fallback: {lease.runtime['fallback_reason']}")
     try:
-        return proc.wait()
+        code = proc.wait()
+        runtime_audit.record_launch(session_id, "end", "failed" if code else "observed", exit_code=code)
+        return code
     finally:
         prune_dead_leases()
 
