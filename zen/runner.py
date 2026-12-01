@@ -52,8 +52,8 @@ def build_run_spec(command: list[str], budget: dict, cwd: str | None = None) -> 
     )
 
 
-def popen_run_spec(spec: RunSpec) -> subprocess.Popen:
-    proc = subprocess.Popen(spec.command, start_new_session=True)
+def popen_run_spec(spec: RunSpec, *, env: dict[str, str] | None = None) -> subprocess.Popen:
+    proc = subprocess.Popen(spec.command, start_new_session=True, env=env)
     cgroup_path = spec.runtime.get("cgroup_path")
     if isinstance(cgroup_path, str):
         try:

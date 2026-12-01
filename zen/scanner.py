@@ -119,10 +119,13 @@ def _protect_current_invocation(processes: dict[int, ProcessInfo]) -> None:
 
 
 def scan_docker(policy: Policy) -> list[DockerContainer]:
-    result = run_cmd(
-        ["docker", "ps", "--format", "{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Labels}}"],
-        timeout=5,
-    )
+    try:
+        result = run_cmd(
+            ["docker", "ps", "--format", "{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Labels}}"],
+            timeout=5,
+        )
+    except FileNotFoundError:
+        return []
     if result.returncode != 0:
         return []
     containers: list[DockerContainer] = []
