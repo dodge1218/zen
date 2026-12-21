@@ -1,204 +1,33 @@
-# Safety Guarantees
+# Linux safety and authority
 
-Zen must be useful to people running expensive active workflows. That means
-the default command must not brick a browser session, terminal session, live
-agent, Docker service, or research run.
+The default `zen` and `zen check` are read-only. `zen clean`, `zen explain` and `zen clean --json` plan actions. Review-only suggestions never authorize termination. The Linux reaper is an explicit intervention, even with --once. No service is installed by the Python package.
 
-## Default Contract
+## Protect essential work
 
-The normal command is:
+Keep important jobs outside expiring killable leases. Use an observe-only `zen adopt PID --ttl 2h` when you need a reminder. To add exclusions, merge these fields into ~/.config/zen/policy.json (or ZEN_CONFIG_DIR/policy.json). Preserve existing settings.
 
-```bash
-zen clean
+```json
+{
+  "extra_protect_names": ["my-solver", "clang"],
+  "extra_protect_cmd_substrings": ["/research/long-build/"],
+  "extra_keep_container_names": ["dev-db"]
+}
 ```
 
-It performs a CPU/RAM audit and prints a cleanup plan. It does not mutate
-anything.
+Use `zen config --init` to start a policy and `zen clean` to inspect. Keys without extra_ replace lists, including defaults. Linux process names can be truncated. Names and substring heuristics cannot guarantee protection. Missing or unreadable metadata limits visibility. The kernel, external supervisors and other users are outside Zen's control.
 
-The audit includes:
+## Signal boundary
 
-- pressure level
-- load averages
-- RAM and swap usage
-- workload buckets
-- protected top CPU/memory users
-- recommendations
-- cleanup candidates
+Only explicitly requested Linux cleanup or reaping can act on killable expired process leases. `zen run` creates a session. Passing a TTL makes the workload eligible for later cleanup. For an adopted PID, only --allow-kill grants that authority, limited to the process itself. Linux boot time governs new TTLs. The planner checks UID, PID, process group, session, start ticks, boot and protection. A new session must still have its leader and all visible members in its original group must pass checks. Revalidation uses pidfds before signaling individual members. A runtime without pidfd support cannot perform these kills. Members that escaped the group or appeared after the scan can survive. A process can also change executable without changing PID. Group cleanup is best effort.
 
-Recommendations are advisory. They do not bypass the execution gates below.
+SIGTERM can lose work. --force permits escalation to SIGKILL on pinned targets after a grace period. Neither can restore a job. Inspect first. Lease writes use a lock and atomic replacement. Inspection leaves damaged state in place. Mutating lease maintenance can quarantine invalid stores and preserve a backup. A corrupt record may prevent other valid leases from being acted on. Treat the state directory as trusted.
 
-Machine-readable audit mode is also read-only:
+Containers need --execute and --allow-docker plus a matching full ID, managed flag, lease ID, creation and expired timestamps. Zen rechecks visible labels and policy. Docker wall-clock expiry is sensitive to clock changes. Labels are declarations, not authentication. Do not enable cleanup on an untrusted or shared Docker context. Docker unavailable or timing out can yield an empty inventory. A failed attempted stop is an error. There is no automatic container reaping.
 
-```bash
-zen clean --json
-```
+## Limits and swap
 
-Zen refuses to combine JSON reporting with execution:
+`zen run --mem 4g --cpu 2 --pids 100 -- command` requests a systemd scope where available. Missing systemd-run or explicitly disabling it can select a writable delegated cgroup v2 or plain subprocess fallback. An installed but broken systemd can fail the command. The cgroup fallback attaches after launch, so early work or forks can escape. limits_requested signals backend intent. budgets_enforced stays false without verification. Check effective OS controls independently. Zen queue reservations are advisory.
 
-```bash
-zen clean --json --execute
-```
+Swap occupancy can be useful cold storage. A cycle can force slow reads, displace the filesystem cache, provoke OOM or leave devices disabled. Never use it as routine maintenance. The dry-run plan is a preliminary RAM test. Explicit execution rechecks headroom, activity and visible swap devices, rejects visible zram and compares device sets afterward. This cannot guarantee safety or restore priorities, transient devices or custom settings. swapoff -a and swapon -a have different scopes. A failed, interrupted or timed-out operation can require immediate administrator recovery. Inspect /proc/swaps against your previous configuration. No live swap operations were tested for this RC.
 
-## Execute Contract
-
-Even with:
-
-```bash
-zen clean --execute
-```
-
-process kills are allowed only when all of these are true:
-
-- the action targets an expired lease
-- the lease was created by `zen run`, or adopted with explicit `--allow-kill`
-- the lease has `allow_kill=true`
-- the target process is not protected
-- the current process identity matches the lease identity
-- the target process group is valid and not a system group
-
-This means heuristic matches are never enough to kill a process.
-
-## Reaper Contract
-
-`zen reap` is the foreground TTL enforcement loop:
-
-```bash
-zen reap --interval 5
-```
-
-It executes only expired lease actions that already satisfy the process
-ownership checks above. It does not execute heuristic process actions and does
-not execute Docker actions.
-
-Sample user systemd units are available in `packaging/systemd/` for continuous
-or timer-based reaping.
-
-## Adopt Contract
-
-This is observe-only by default:
-
-```bash
-zen adopt PID --ttl 20m
-```
-
-When the TTL expires, Zen reports the stale process but does not kill it.
-
-To make an adopted process killable, the user must explicitly opt in:
-
-```bash
-zen adopt PID --ttl 20m --allow-kill
-```
-
-## Budget Contract
-
-Budget flags on `zen run` are enforced only when Zen can launch the command via:
-
-```bash
-systemd-run --user --scope
-```
-
-In that mode Zen applies:
-
-- `--mem` as `MemoryMax`
-- `--cpu` as `CPUQuota`
-- `--pids` as `TasksMax`
-
-If systemd-run is unavailable or `ZEN_DISABLE_SYSTEMD=1` is set, Zen still
-starts the command and records the budget as advisory in lease runtime metadata.
-The CLI prints whether the budget was `enforced` or `advisory`.
-
-## Lease Store Contract
-
-Lease state is written with an exclusive file lock and atomic rename. Concurrent
-Zen invocations should not clobber each other's lease records. If the lease
-store cannot be parsed as JSON, Zen moves it aside as
-`leases.json.corrupt-*`, warns on stderr, and starts from an empty lease set.
-That fails closed for cleanup because corrupted lease ownership is not trusted.
-
-## Event Log Contract
-
-Zen writes local JSONL lifecycle events to:
-
-```text
-~/.local/state/zen/events.jsonl
-```
-
-The log records lease creation, dead-lease pruning, corrupt lease quarantine,
-blocked actions, and executed actions. It rotates at 5 MiB by default and keeps
-three rotated files. It is local operational evidence and is never sent
-anywhere by Zen.
-
-## Docker Contract
-
-Docker cleanup is blocked by default, even under `--execute`.
-
-This command audits and reports matching containers:
-
-```bash
-zen clean --execute
-```
-
-This command allows Docker stops only for containers carrying Zen ownership
-metadata:
-
-```bash
-zen clean --execute --allow-docker
-```
-
-The required label is:
-
-```text
-io.github.dodge1218.zen.managed=true
-```
-
-Zen-owned containers also need a valid expired label:
-
-```text
-io.github.dodge1218.zen.expires_at=<unix timestamp>
-```
-
-`zen docker-run --ttl ...` applies these labels automatically. Name/image
-matches from policy are review-only. They do not become executable Docker stops.
-
-## Protected Workflows
-
-Zen protects these by default:
-
-- Brave
-- Chrome / Chromium
-- terminal emulators
-- desktop/session processes
-- Ollama
-- active Codex and Claude sessions
-
-## Sandbox Test Evidence
-
-Validated by automated tests in `tests/test_safety.py`:
-
-- An adopted `sleep` process without `--allow-kill` survived
-  cleanup execution.
-- A `sleep` process started by `zen run --ttl 1s` was stopped after expiry.
-- The TTL reaper stopped an expired owned lease while leaving an expired
-  observe-only lease alive.
-- Corrupt lease state was quarantined instead of trusted.
-- Lease creation and corrupt-state handling wrote local events.
-- Non-owned Docker stops were blocked, even when `--allow-docker` was present.
-- Unexpired Zen-owned containers were not stopped.
-- Disposable-looking containers produced review actions, not executable stops.
-- A synthetic non-owned kill action was blocked before signal delivery.
-- A forged/stale process identity was blocked before signal delivery.
-- A stale leased process identity became review-only instead of executable.
-- Heuristic ephemeral process matches produced review actions, not kill actions.
-- `zen clean --json --execute` is rejected.
-
-Run:
-
-```bash
-PYTHONPATH=. python3 -m unittest discover -s tests -v
-```
-
-The invariant:
-
-```text
-Zen can report unknown work, but it can only kill owned work.
-```
+See [operator guide](OPERATIONS.md) for queue recovery, privacy and removal. The smoke command uses Docker and its own explicit flags. Audit and smoke output cannot establish that software is safe.

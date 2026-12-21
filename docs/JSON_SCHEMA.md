@@ -1,3 +1,13 @@
+# Portable output contracts
+
+Summary and check JSON objects have schema_version 1. Summary includes platform, interval_s, available_mib, total_mib, usable_mib, cores, cpu_busy_pct, swap_pages_s and warnings. Unknown swap activity is null. Platform counters are optional. See [interpretation](OPERATIONS.md).
+
+Check includes sample, advisory, decision (fit or wait), workers_fit, requested, estimate_mib, historical_samples, free_mib, free_cores, reserved_mib, reserved_cores, reasons and warnings. The estimate never creates a reservation. Warnings can coexist with a fit.
+
+Stats returns an array of up to 100 receipts, newest insertion first. Each carries schema_version 1, workload, requested, enforced, status, exit_code, wait_s, elapsed_s and finished (Unix seconds). Status can be completed, failed, signal, cancelled, timeout, interrupted or launch_failed. Optional fields include sample, cpu_s, peak_bytes, mean_rss_bytes, rss_samples, major_faults, read_bytes and write_bytes. Treat absent measurements as unknown. Child exit codes are raw, including negative Linux signals. An interrupted wrapper may have no exit code for the child.
+
+The following contracts cover the Linux management commands. In this candidate, redacted report events expose only kind and ts when present. Runtime metadata may include limits_requested and budgets_enforced. The latter remains false without verification.
+
 # `zen clean --json` Schema
 
 `zen clean --json` emits a read-only audit document. It cannot be combined with

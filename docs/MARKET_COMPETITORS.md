@@ -1,3 +1,5 @@
+> Historical design document. For current behavior see the [README](../README.md) and [operator guide](OPERATIONS.md).
+
 # Market And Competitor Map
 
 This file intentionally separates Zen/RamLM from ContextClaw.

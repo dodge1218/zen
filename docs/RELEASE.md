@@ -1,0 +1,28 @@
+# Zen 0.2.0rc1 release notes
+
+Local candidate for testing. No published version or hosted CI pass is implied. The [changelog](../CHANGELOG.md) lists compatibility changes and the [operator guide](OPERATIONS.md) covers upgrade, removal and recovery.
+
+## What changed
+
+Zen can answer a resource question before a person or agent launches work. A check is free of state changes. An optional SQLite queue coordinates independent foreground command launches. Linux management remains a separate interface. Native Windows uses standard library bindings to OS counters. TaskRail is optional.
+
+## Baseline and design decisions
+
+The release branch descends from runtime-audit-precursor f43107a, which contained main fe6b278 plus runtime audit and disposable smoke commands. Repository issue search returned no items. The earlier design notes remain historical. Current user behavior is documented in the README and operator guide.
+
+| Existing area | Audit result and RC disposition |
+|---|---|
+| Linux procfs, buckets, protection | Implemented. Classification is heuristic. RSS sums can double count. Load average and occupied swap were crude inputs. Preserve legacy load policy, use actual swap activity for the new gate. |
+| Leases, reaper, adoption | Real process fixtures and a locked store. Prior group/tree signaling exceeded identity checks. Require matching boot and process identity, pin targets and replan. Old records can lose automatic cleanup eligibility. |
+| Docker and budgets | Command construction and fallback exercised in fixtures. Engine, real delegated cgroups and systemd enforcement remain unverified. Require complete ownership labels for stops. Backend intent does not certify enforcement. |
+| Swap cycle | RAM arithmetic alone was insufficient. Added rechecks and device verification. No evidence of a speed benefit. Keep manual only. |
+| Reports, history, runtime audit, smoke | Operational metadata remains sensitive. Restrict event export and avoid mutating leases during inspection. Docker smoke and capture have fixture coverage only. Runtime audit observes supplied events. No independent coverage guarantee. |
+| Packaging and CI | Baseline Windows discovery failed with four errors. Separate Linux integration modules and add portable test cases plus installed-package matrix checks. |
+
+The public TaskRail reference was cc4d202. The local development checkout at 23843fe supplied its newer capability registry, skillpack and onboarding examples. Its reservation tests motivated rechecking admission in one serialized transaction. With 8 units available and 4 reserved, independent requests for 4 and 1 can both pass separately yet exceed the allowance. Z3 and cvc5 reproduced that witness and rejected it under a joint cap. The regression suite replays both cases. This is a check of the arithmetic, not a proof of OS scheduling.
+
+## Evidence and review
+
+The [results](RESULTS.md) include eager and bounded controls and the slower results. The independent reviewer reproduced acceptance of impossible timing data, malformed reservation arithmetic and cleanup status mismatches. The corrected replay validates order, durations and windows even under optimized Python. Ticket validation, pool refusal, shared Docker label checks, nonzero failure status, swap device checks and explicit unverified backend limits were rechecked independently. Remaining uncertainty includes manual recovery of interrupted launches, operating-system limits, sampled root attribution and comparable work under real contention.
+
+Run the commands in [contributing](../CONTRIBUTING.md). Review all Windows and Linux release artifacts together. Before calling this stable, run hosted CI, test WSL alongside the Windows host, exercise Docker and delegated limits on disposable Linux infrastructure, and obtain long-duration workload results on independent hardware. Treat those as future qualification, not evidence in this release. Publication requires maintainer approval.
