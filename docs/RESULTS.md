@@ -20,7 +20,7 @@ Five blocks per size. Each entry covers three independent jobs. Eager launches a
 | | Bounded | 48 | 12.813 | 0.234 | 3.043 |
 | | Zen | 48 | 14.243 | 0.211 | 1.583 |
 
-Zen took longer in every paired comparison. Median extra seconds and observed paired range follow. The intervals are descriptive, without population confidence bounds.
+Median recorded queue wait per job was 0.510, 0.487 and 4.777 seconds respectively. Zen took longer in every paired comparison. Median extra seconds and observed paired range follow. The intervals are descriptive, without population confidence bounds.
 
 | Size | vs eager | vs bounded |
 |---|---:|---:|

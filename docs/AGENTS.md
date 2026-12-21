@@ -26,3 +26,5 @@ The newline JSON-RPC implementation negotiates 2025-06-18, 2025-03-26 or 2024-11
 ## Alongside TaskRail
 
 TaskRail can constrain agent spend and verify results. Keep financial admission separate. If TaskRail allows four calls and Zen estimates two workers, submit at most two immediately and defer or queue the others within the authorized task. Recheck budgets just before starting work and account for wall time spent waiting. Independent systems cannot atomically commit both budgets. Never infer economic authorization from host capacity. No dependency runs between the projects.
+
+A local Windows integration check queued the installed TaskRail deterministic benchmark verifier. It completed with exit 0 after a 0.297 s admission wait and 1.079 s elapsed. The receipt saw a roughly 4.7 MiB launcher and 0.0 CPU seconds. The verifier did real work in descendants. This is a concrete reason to supply your own whole-job estimates and avoid attributing an entire agent session to a launcher receipt.

@@ -109,4 +109,3 @@ class ReviewTests(unittest.TestCase):
         rows = {p: ProcessInfo(p,0,p,p,"lean","S",1000,0,0,"lean",tags={"protect","ephemeral"})
                 for p in range(2,10002)}
         self.assertEqual(policy.plan_actions(rows,[],Policy()), [])
-

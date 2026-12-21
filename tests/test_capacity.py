@@ -172,4 +172,3 @@ sys.exit(a.queue([sys.executable,'-c',%r],
         self.assertTrue(all(r["status"] == "completed" and not r["enforced"] for r in rows))
         self.assertNotIn("time.sleep", str(rows))
         self.assertEqual(a.inspect_queue(), [])
-

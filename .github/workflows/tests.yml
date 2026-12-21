@@ -28,4 +28,3 @@ jobs:
           zen --version
           zen status --json
           python -c "import importlib.metadata as m, zen; assert zen.__version__ == m.version('zen-agent')"
-

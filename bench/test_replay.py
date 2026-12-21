@@ -19,4 +19,3 @@ class Evidence(unittest.TestCase):
                 changed[2] = dict(changed[2], **replacement)
                 with self.assertRaises(ValueError):
                     replay(changed)
-
