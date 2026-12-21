@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 from dataclasses import dataclass, field
@@ -23,6 +24,7 @@ class Thresholds:
 @dataclass
 class Policy:
     protect_names: tuple[str, ...] = (
+        "lean", "lake", "postgres", "mysqld", "codex", "claude", "llama-server",
         "brave",
         "brave-browser",
         "chrome",
@@ -71,14 +73,13 @@ def state_dir(*, create: bool = True) -> Path:
     override = os.environ.get("ZEN_STATE_DIR")
     path = Path(override).expanduser() if override else Path.home() / ".local" / "state" / "zen"
     if create:
-        path.mkdir(parents=True, exist_ok=True)
+        path.mkdir(parents=True, exist_ok=True, mode=0o700)
     return path
 
 
 def config_dir() -> Path:
     override = os.environ.get("ZEN_CONFIG_DIR")
     path = Path(override).expanduser() if override else Path.home() / ".config" / "zen"
-    path.mkdir(parents=True, exist_ok=True)
     return path
 
 
@@ -87,7 +88,28 @@ def policy_path() -> Path:
 
 
 def default_policy() -> Policy:
-    return load_policy()
+    path = policy_path()
+    try:
+        raw = json.loads(path.read_text())
+    except FileNotFoundError:
+        return Policy()
+    if not isinstance(raw, dict):
+        raise ValueError("invalid policy object")
+    valid = {field.name for field in dataclass_fields(Policy)}
+    for key, value in raw.items():
+        base = key.removeprefix("extra_")
+        if base not in valid or (base == "thresholds" and key != base):
+            raise ValueError(f"unknown policy field {key}")
+        if base != "thresholds" and _string_tuple(value, key) is None:
+            raise ValueError(f"invalid policy field {key}")
+    thresholds = raw.get("thresholds", {})
+    if not isinstance(thresholds, dict):
+        raise ValueError("expected a thresholds object")
+    for key, value in thresholds.items():
+        if (key not in vars(Thresholds()) or isinstance(value, bool)
+                or not isinstance(value, (int, float, str)) or not 0 <= float(value) < math.inf):
+            raise ValueError(f"invalid threshold {key}")
+    return apply_policy_overrides(Policy(), raw)
 
 
 def load_policy(path: Path | None = None) -> Policy:
@@ -134,6 +156,8 @@ def apply_policy_overrides(policy: Policy, raw: dict[str, Any]) -> Policy:
                 print(f"warning: unknown Zen threshold {key}", file=sys.stderr)
                 continue
             try:
+                if isinstance(value, bool) or not 0 <= float(value) < math.inf:
+                    raise ValueError
                 setattr(policy.thresholds, key, float(value))
             except (TypeError, ValueError):
                 print(f"warning: threshold {key} must be numeric", file=sys.stderr)

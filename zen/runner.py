@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 import os
 import shutil
 import subprocess
@@ -45,7 +47,8 @@ def build_run_spec(command: list[str], budget: dict, cwd: str | None = None) -> 
         command=wrapped,
         runtime={
             "backend": "systemd-run",
-            "budgets_enforced": True,
+            "budgets_enforced": False,
+            "limits_requested": True,
             "unit": unit,
             "properties": properties,
         },
@@ -59,7 +62,7 @@ def popen_run_spec(spec: RunSpec, *, env: dict[str, str] | None = None) -> subpr
         try:
             Path(cgroup_path, "cgroup.procs").write_text(f"{proc.pid}\n")
         except OSError as exc:
-            spec.runtime["budgets_enforced"] = False
+            spec.runtime["limits_requested"] = False
             spec.runtime["fallback_reason"] = f"could not attach process to cgroup: {exc}"
     return proc
 
@@ -70,7 +73,7 @@ def systemd_properties_for_budget(budget: dict) -> dict[str, str]:
         properties["MemoryMax"] = normalize_memory_max(str(budget["mem"]))
     if budget.get("cpu") is not None:
         cpu = float(budget["cpu"])
-        if cpu <= 0:
+        if not 0.01 <= cpu <= 65536:
             raise ValueError("--cpu must be greater than 0")
         properties["CPUQuota"] = f"{int(cpu * 100)}%"
     if budget.get("pids") is not None:
@@ -87,7 +90,7 @@ def cgroup_properties_for_budget(budget: dict) -> dict[str, str]:
         properties["memory.max"] = normalize_memory_max(str(budget["mem"]))
     if budget.get("cpu") is not None:
         cpu = float(budget["cpu"])
-        if cpu <= 0:
+        if not 0.01 <= cpu <= 65536:
             raise ValueError("--cpu must be greater than 0")
         period = 100_000
         properties["cpu.max"] = f"{max(1, int(cpu * period))} {period}"
@@ -136,7 +139,8 @@ def _cgroup_or_subprocess(command: list[str], systemd_properties: dict[str, str]
             command=command,
             runtime={
                 "backend": "cgroup-v2",
-                "budgets_enforced": True,
+                "budgets_enforced": False,
+                "limits_requested": True,
                 "cgroup_path": str(cgroup_path),
                 "properties": cgroup_properties,
                 "fallback_reason": reason,
@@ -187,7 +191,7 @@ def normalize_memory_max(value: str) -> str:
         parsed = float(number)
     except ValueError as exc:
         raise ValueError("--mem must be a number with optional k/m/g/t suffix") from exc
-    if parsed <= 0:
+    if not 0 < parsed < math.inf:
         raise ValueError("--mem must be greater than 0")
     multiplier = {
         "k": 1024,
@@ -197,4 +201,6 @@ def normalize_memory_max(value: str) -> str:
     }.get(suffix, 1)
     if suffix.isalpha() and suffix not in {"k", "m", "g", "t"}:
         raise ValueError("--mem suffix must be one of k, m, g, or t")
+    if not 1 <= parsed * multiplier < 2**63:
+        raise ValueError("memory budget out of range")
     return str(int(parsed * multiplier))

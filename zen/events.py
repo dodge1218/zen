@@ -51,12 +51,12 @@ def log_history(
 
 
 def read_events(limit: int | None = None) -> list[dict[str, Any]]:
-    path = event_path()
+    path = state_dir(create=False) / "events.jsonl"
     return _read_jsonl(path, limit=limit)
 
 
 def read_history(limit: int | None = None) -> list[dict[str, Any]]:
-    return _read_jsonl(history_path(), limit=limit)
+    return _read_jsonl(state_dir(create=False) / "history.jsonl", limit=limit)
 
 
 def _read_jsonl(path: Path, limit: int | None = None) -> list[dict[str, Any]]:
@@ -64,7 +64,7 @@ def _read_jsonl(path: Path, limit: int | None = None) -> list[dict[str, Any]]:
         return []
     items: list[dict[str, Any]] = []
     try:
-        lines = path.read_text().splitlines()
+        lines = path.read_text(errors="replace").splitlines()
     except OSError:
         return []
     if limit == 0:

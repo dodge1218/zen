@@ -1,0 +1,10 @@
+{"mode": "status", "exit": 0, "elapsed": 0.7377137000003131, "cpu_s": 0.375, "peak_bytes": 24875008}
+{"mode": "queue", "exit": 0, "elapsed": 1.1747895999869797, "cpu_s": 0.421875, "peak_bytes": 26554368}
+{"mode": "status", "exit": 0, "elapsed": 0.8204354000044987, "cpu_s": 0.34375, "peak_bytes": 24813568}
+{"mode": "queue", "exit": 0, "elapsed": 1.1339930999965873, "cpu_s": 0.421875, "peak_bytes": 26505216}
+{"mode": "status", "exit": 0, "elapsed": 0.6802930999983801, "cpu_s": 0.3125, "peak_bytes": 24588288}
+{"mode": "queue", "exit": 0, "elapsed": 1.2194025999924634, "cpu_s": 0.375, "peak_bytes": 26214400}
+{"mode": "status", "exit": 0, "elapsed": 0.6774839999998221, "cpu_s": 0.296875, "peak_bytes": 24903680}
+{"mode": "queue", "exit": 0, "elapsed": 1.1344321999931708, "cpu_s": 0.46875, "peak_bytes": 26443776}
+{"mode": "status", "exit": 0, "elapsed": 0.6928022999927634, "cpu_s": 0.359375, "peak_bytes": 24936448}
+{"mode": "queue", "exit": 0, "elapsed": 1.1531743999948958, "cpu_s": 0.421875, "peak_bytes": 26570752}

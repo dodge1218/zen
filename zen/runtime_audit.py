@@ -6,7 +6,6 @@ import argparse
 from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
-import fcntl
 import heapq
 from ipaddress import ip_address
 import json
@@ -133,6 +132,7 @@ def runtime_path(create: bool = True) -> Path:
 
 @contextmanager
 def _journal(path: Path, write: bool = False):
+    import fcntl
     flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT if write else os.O_RDONLY
     fd = os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     with os.fdopen(fd, "ab" if write else "rb") as handle:

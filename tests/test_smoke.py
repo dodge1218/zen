@@ -5,6 +5,9 @@ import struct
 import subprocess
 import sys
 import unittest
+
+if sys.platform != "linux":
+    raise unittest.SkipTest("legacy Linux integration")
 from unittest.mock import Mock, patch
 
 from zen import smoke

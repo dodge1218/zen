@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 from pathlib import Path
 
 from .config import Policy
@@ -119,12 +120,16 @@ def _protect_current_invocation(processes: dict[int, ProcessInfo]) -> None:
 
 
 def scan_docker(policy: Policy) -> list[DockerContainer]:
+    from .docker import MANAGED_LABEL, LEASE_LABEL, CREATED_LABEL, EXPIRES_LABEL
+    keys = (MANAGED_LABEL, LEASE_LABEL, CREATED_LABEL, EXPIRES_LABEL)
+    fmt = "{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.Status}}"
+    fmt += "".join('\t{{.Label "' + key + '"}}' for key in keys)
     try:
         result = run_cmd(
-            ["docker", "ps", "--format", "{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Labels}}"],
+            ["docker", "ps", "--no-trunc", "--format", fmt],
             timeout=5,
         )
-    except FileNotFoundError:
+    except (OSError, subprocess.TimeoutExpired):
         return []
     if result.returncode != 0:
         return []
@@ -133,7 +138,7 @@ def scan_docker(policy: Policy) -> list[DockerContainer]:
         parts = line.split("\t")
         if len(parts) < 4:
             continue
-        labels = _parse_docker_labels(parts[4] if len(parts) > 4 else "")
+        labels = dict(zip(keys, parts[4:])) if len(parts) == 8 else {}
         containers.append(DockerContainer(parts[0], parts[1], parts[2], parts[3], labels))
     return containers
 

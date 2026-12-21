@@ -1,7 +1,7 @@
 [project]
 name = "zen-agent"
-version = "0.1.0"
-description = "Conservative Linux process, Docker, and resource cleanup for AI-agent workflows."
+version = "0.2.0rc1"
+description = "Local workload admission and pressure diagnostics for Linux and Windows."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -16,6 +16,7 @@ classifiers = [
   "Intended Audience :: Developers",
   "License :: OSI Approved :: MIT License",
   "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
   "Programming Language :: Python :: 3",
   "Topic :: System :: Systems Administration",
 ]
@@ -27,6 +28,7 @@ Issues = "https://github.com/dodge1218/zen/issues"
 
 [project.scripts]
 zen = "zen.cli:main"
+zen-mcp = "zen.mcp:main"
 
 [build-system]
 requires = ["hatchling"]

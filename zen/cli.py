@@ -1,6 +1,11 @@
 from __future__ import annotations
 
 import argparse
+import sqlite3
+import subprocess
+import math
+
+from . import admission, health
 import hashlib
 import json
 import os
@@ -16,10 +21,10 @@ from . import __version__, runtime_audit, smoke
 from .actions import execute_action
 from .audit import CleanAudit, recommendations, summarize_processes
 from .config import default_policy, policy_path, write_default_policy
-from .docker import EXPIRES_LABEL, MANAGED_LABEL, build_docker_run_command
+from .docker import verified_labels, EXPIRES_LABEL, MANAGED_LABEL, build_docker_run_command
 from .events import log_event, log_history, read_events, read_history
 from .history import build_pressure_snapshot, history_delta
-from .leases import create_lease, load_leases, prune_dead_leases
+from .leases import create_lease, snapshot_leases, prune_dead_leases
 from .policy import plan_actions, pressure_level
 from .runner import build_run_spec, popen_run_spec
 from .scanner import load_average, read_memory, scan_docker, scan_processes
@@ -27,11 +32,51 @@ from .util import fmt_kb, parse_ttl, run_cmd
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="zen", description="Resource cleanup and runtime audit for AI workflows.")
+    try:
+        return dispatch(sys.argv[1:] if argv is None else argv)
+    except KeyboardInterrupt:
+        return 130
+    except (ValueError, OverflowError, OSError, sqlite3.Error, subprocess.TimeoutExpired) as exc:
+        print(f"zen: {exc}", file=sys.stderr)
+        return 2
+
+
+class ExactParser(argparse.ArgumentParser):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, allow_abbrev=False, **kwargs)
+
+
+def dispatch(argv):
+    if not argv:
+        argv = ["status", "--brief"]
+    if argv[0] == "help":
+        argv = [*argv[1:], "--help"]
+    parser = ExactParser(prog="zen", description="Check capacity before starting more work. Legacy management commands require Linux.")
+    parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("status", help="Show current pressure summary.")
+    status = sub.add_parser("status", help="Show current pressure summary.")
+    status.add_argument("--brief", action="store_true")
+    sub.add_parser("stats", help="Show recent queue receipts as JSON.").add_argument("--json", action="store_true")
+    for name in ("check", "queue"):
+        job = sub.add_parser(name, help="Forecast capacity." if name == "check" else "Wait for headroom, reserve and run a foreground command.")
+        job.add_argument("--mib", required=True, type=int, help="Peak memory per worker, MiB.")
+        job.add_argument("--cores", type=float, default=1, help="CPU demand per worker (default 1).")
+        job.add_argument("--reserve-mib", type=int, default=4096)
+        job.add_argument("--reserve-cores", type=float, default=1)
+        job.add_argument("--pool-mib", type=int, help="Additional shared ceiling on queued reservations.")
+        if name == "check":
+            job.add_argument("--history-class", help="Raise the forecast to at least this class's largest recorded root peak.")
+            job.add_argument("--workers", type=int, default=1)
+            job.add_argument("--json", action="store_true")
+        else:
+            job.add_argument("--wait", type=float, default=60, help="Seconds, 0 for one attempt.")
+            job.add_argument("--priority", choices=["high", "normal", "low"], default="normal")
+            job.add_argument("--class", dest="label", default="generic")
+            job.add_argument("command", nargs=argparse.REMAINDER)
     doctor_p = sub.add_parser("doctor", help="Explain pressure and likely offenders.")
+    for view in (doctor_p, status):
+        view.add_argument("--json", action="store_true", help="Machine summary without process identifiers.")
     doctor_p.add_argument("--tier", choices=["safe", "normal", "aggressive"], default="normal")
 
     explain_p = sub.add_parser("explain", help="Explain cleanup action gates.")
@@ -50,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("swap", help="Show swap users.")
     swap_refresh_p = sub.add_parser(
         "swap-refresh",
-        help="Safely refresh swap when RAM headroom is sufficient.",
+        help="Plan a manual system-wide swap cycle (can cause stalls or fail).",
     )
     swap_refresh_p.add_argument(
         "--execute",
@@ -129,10 +174,52 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("leases", help="List active leases.")
 
     args = parser.parse_args(argv)
+    if args.cmd in ("check", "queue"):
+        opts = {k: getattr(args, k) for k in ("mib", "cores", "reserve_mib", "reserve_cores", "pool_mib")}
+        if args.cmd == "queue":
+            cmd = args.command
+            return admission.queue(cmd[1:] if cmd[:1] == ["--"] else cmd, label=args.label,
+                                   wait=args.wait, priority=args.priority, **opts)
+        result = admission.check(history_class=args.history_class, workers=args.workers, **opts)
+        if args.json:
+            print(json.dumps(result))
+        else:
+            print(f"{result['decision'].upper()}  {result['workers_fit']}/{args.workers} workers fit the forecast.")
+            print(f"After reserves: {result['free_mib']} MiB, {result['free_cores']} idle CPU cores.")
+            if args.history_class:
+                print(f"Estimate: {result['estimate_mib']} MiB including {result['historical_samples']} recorded root peaks.")
+            if result["warnings"]:
+                print("Host warnings:", ", ".join(result["warnings"]))
+            if result["reasons"]:
+                print("Wait and recheck:", ", ".join(result["reasons"]))
+            print("Estimate only. No resources reserved. Use zen queue to coordinate launches.")
+        return 0 if result["decision"] == "fit" else 75
+    if args.cmd == "stats":
+        print(json.dumps(admission.inspect_queue(history=True), indent=2))
+        return 0
+    if args.cmd in ("status", "doctor"):
+        s = health.sample()
+        if args.json:
+            print(json.dumps(dict(s, warnings=health.reasons(s))))
+            return 0
+        health.describe(s)
+        if sys.platform == "win32" and args.cmd == "doctor":
+            from .windows import largest
+            print("Largest visible working sets (may share pages):")
+            for mib, pid in largest():
+                print(f"  PID {pid}: {mib} MiB")
+        if sys.platform != "linux" or getattr(args, "brief", False):
+            return 0
+    if sys.platform != "linux":
+        parser.error("this command requires Linux. Try zen doctor, check, queue or stats")
+    if args.cmd in {"watch", "reap"} and not 0 < args.interval <= 86400:
+        raise ValueError("interval must be positive and at most one day")
     if args.cmd == "runtime-audit":
         return runtime_audit.run_cli(args)
     if args.cmd == "smoke":
         return smoke.run_cli(args)
+    if args.cmd == "config":
+        return cmd_config(args)
     policy = default_policy()
 
     if args.cmd == "status":
@@ -181,8 +268,6 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_run(args)
     if args.cmd == "adopt":
         return cmd_adopt(policy, args)
-    if args.cmd == "config":
-        return cmd_config(args)
     if args.cmd == "leases":
         return cmd_leases()
     return 2
@@ -196,7 +281,7 @@ def cmd_status(policy) -> int:
     print(f"load: {load1:.2f} {load5:.2f} {load15:.2f}")
     print(f"ram available: {fmt_kb(memory.mem_available_kb)} / {fmt_kb(memory.mem_total_kb)}")
     print(f"swap used: {fmt_kb(memory.swap_used_kb)} / {fmt_kb(memory.swap_total_kb)} ({memory.swap_used_pct:.1f}%)")
-    print(f"leases: {len(prune_dead_leases())}")
+    print(f"leases: {len(snapshot_leases())}")
     return 0
 
 
@@ -262,7 +347,8 @@ def explain_action(action, allow_docker: bool = False) -> dict:
         status = "executable" if owned and has_identity else "blocked"
     elif action.kind == "docker-stop":
         owned = bool(action.meta.get("owned_by_zen"))
-        add_gate("zen-owned", owned, "container must have Zen ownership labels")
+        owned = owned and verified_labels(action.meta.get("container_id"), action.meta.get("labels"))
+        add_gate("zen-owned", owned, "container must have complete Zen ownership labels")
         add_gate("docker-enabled", allow_docker, "caller must pass --allow-docker")
         status = "executable" if owned and allow_docker else "blocked"
     else:
@@ -292,11 +378,14 @@ def cmd_swap(policy) -> int:
 
 
 def cmd_swap_refresh(execute: bool, min_headroom_gb: float, json_output: bool) -> int:
+    if execute and json_output:
+        print("zen swap-refresh --json cannot be combined with --execute", file=sys.stderr)
+        return 2
     plan = plan_swap_refresh(read_memory(), min_headroom_gb=min_headroom_gb)
     if json_output:
         print(json.dumps(plan, indent=2, sort_keys=True))
-        return 0 if not execute or plan["executable"] else 75
-    print("Swap refresh plan:")
+        return 0
+    print("Swap refresh plan (preliminary RAM check only, system-wide and potentially disruptive):")
     print(f"  status: {plan['status']}")
     print(f"  swap used: {fmt_kb(plan['swap_used_kb'])}")
     print(f"  ram available: {fmt_kb(plan['mem_available_kb'])}")
@@ -307,16 +396,26 @@ def cmd_swap_refresh(execute: bool, min_headroom_gb: float, json_output: bool) -
     )
     print(f"  reason: {plan['reason']}")
     if not execute:
-        print("Dry run only. Add --execute to refresh swap.")
+        print("Dry run only. Occupied swap alone is no reason to cycle it.")
         return 0
     if not plan["executable"]:
         print("Refusing to refresh swap because the safety gate failed.", file=sys.stderr)
         return 75
+    s = health.sample()
+    if (health.reasons(s) or s["swap_pages_s"] != 0 or
+            not plan_swap_refresh(read_memory(), min_headroom_gb)["executable"]):
+        print("Refusing swap refresh: pressure, unknown or active swap traffic, or changed headroom", file=sys.stderr)
+        return 75
+    devices = swap_devices()
+    if not devices or any("zram" in name for name in devices):
+        print("Refusing to cycle unknown or compressed swap devices", file=sys.stderr)
+        return 75
+    print("System-wide operation. On interruption or failure inspect /proc/swaps immediately.", file=sys.stderr)
     off = run_cmd(plan["commands"][0], timeout=300)
     if off.returncode != 0:
         if off.stderr.strip():
             print(off.stderr.strip(), file=sys.stderr)
-        print("swapoff failed; swap was not refreshed", file=sys.stderr)
+        print("swapoff failed, inspect for partially disabled swap immediately", file=sys.stderr)
         return off.returncode or 1
     on = run_cmd(plan["commands"][1], timeout=60)
     if on.returncode != 0:
@@ -324,6 +423,9 @@ def cmd_swap_refresh(execute: bool, min_headroom_gb: float, json_output: bool) -
             print(on.stderr.strip(), file=sys.stderr)
         print("swapon failed after swapoff; inspect swap configuration immediately", file=sys.stderr)
         return on.returncode or 1
+    if devices != swap_devices():
+        print("Swap devices changed. Inspect /proc/swaps and restore missing devices.", file=sys.stderr)
+        return 1
     log_event(
         "swap_refreshed",
         swap_used_kb=plan["swap_used_kb"],
@@ -333,8 +435,14 @@ def cmd_swap_refresh(execute: bool, min_headroom_gb: float, json_output: bool) -
     return 0
 
 
+def swap_devices():
+    return {line.split()[0] for line in Path("/proc/swaps").read_text().splitlines()[1:] if line.strip()}
+
+
 def plan_swap_refresh(memory, min_headroom_gb: float = 2.0) -> dict:
-    headroom_kb = max(0, int(min_headroom_gb * 1024 * 1024))
+    if not math.isfinite(min_headroom_gb) or min_headroom_gb < 1:
+        raise ValueError("swap refresh needs at least 1 GiB headroom")
+    headroom_kb = int(min_headroom_gb * 1024 * 1024)
     required_available_kb = memory.swap_used_kb + headroom_kb
     commands = [["sudo", "-n", "swapoff", "-a"], ["sudo", "-n", "swapon", "-a"]]
     if memory.swap_total_kb <= 0:
@@ -362,6 +470,7 @@ def plan_swap_refresh(memory, min_headroom_gb: float = 2.0) -> dict:
         "mem_available_kb": memory.mem_available_kb,
         "min_headroom_gb": min_headroom_gb,
         "required_available_kb": required_available_kb,
+        "scope": "preliminary RAM check only, execution rechecks activity and devices",
         "commands": commands,
     }
 
@@ -483,7 +592,7 @@ def cmd_report(policy, history_limit: int, event_limit: int, verbose: bool) -> i
 
 def build_report(policy, history_limit: int = 10, event_limit: int = 20, redact: bool = True) -> dict:
     audit = build_clean_audit(policy, tier="normal")
-    leases = prune_dead_leases()
+    leases = snapshot_leases()
     hostname = socket.gethostname()
     host = {
         "hostname": "<redacted>" if redact else hostname,
@@ -505,7 +614,7 @@ def build_report(policy, history_limit: int = 10, event_limit: int = 20, redact:
                 "expires_in_seconds": None if lease.expired_at is None else int(lease.expired_at - now),
                 "allow_kill": lease.allow_kill,
                 "budget": lease.budget,
-                "runtime": lease.runtime,
+                "runtime": lease.runtime if not redact else {k: lease.runtime[k] for k in ("backend", "budgets_enforced", "limits_requested") if k in lease.runtime},
                 "command": "<redacted>" if redact else lease.command,
                 "cwd": None if redact else lease.cwd,
             }
@@ -525,6 +634,8 @@ def build_report(policy, history_limit: int = 10, event_limit: int = 20, redact:
         "history": snapshots,
         "events": read_events(limit=max(0, event_limit)),
     }
+    if redact:
+        report["events"] = [{k: e[k] for k in ("kind", "ts") if k in e} for e in report["events"]]
     if len(snapshots) >= 2:
         report["history_delta"] = history_delta(snapshots[-2], snapshots[-1])
     return report
@@ -579,7 +690,7 @@ def cmd_reap(policy, interval: float, once: bool, force: bool) -> int:
                 print("No expired executable leases.")
             sys.stdout.flush()
             if once:
-                return 0
+                return int(any(not r.startswith(("stopped ", "review only:")) for r in results))
             time.sleep(max(1.0, interval))
     except KeyboardInterrupt:
         return 130
@@ -609,8 +720,7 @@ def cmd_clean(policy, tier: str, execute: bool, force: bool, allow_docker: bool,
     if json_output:
         print(json.dumps(audit.to_dict(redact=not verbose), indent=2, sort_keys=True))
         return 0
-    print_clean_audit(audit, execute=execute, force=force, allow_docker=allow_docker)
-    return 0
+    return print_clean_audit(audit, execute=execute, force=force, allow_docker=allow_docker)
 
 
 def build_clean_audit(policy, tier: str) -> CleanAudit:
@@ -633,7 +743,8 @@ def build_clean_audit(policy, tier: str) -> CleanAudit:
     )
 
 
-def print_clean_audit(audit: CleanAudit, execute: bool, force: bool, allow_docker: bool) -> None:
+def print_clean_audit(audit: CleanAudit, execute: bool, force: bool, allow_docker: bool) -> int:
+    failed = False
     print("CPU/RAM audit:")
     print(f"  pressure: {audit.pressure}")
     print(f"  load: {audit.load[0]:.2f} {audit.load[1]:.2f} {audit.load[2]:.2f}")
@@ -653,16 +764,19 @@ def print_clean_audit(audit: CleanAudit, execute: bool, force: bool, allow_docke
     print()
     if not audit.actions:
         print("No cleanup actions found.")
-        return
+        return 0
     for action in audit.actions:
         print(f"{_action_label(action, execute, allow_docker)} [{action.risk}] {action.kind} {action.target} - {action.reason}")
         if action.meta.get("cmdline"):
             print(f"      {action.meta['cmdline']}")
         if execute:
-            print(f"      -> {execute_action(action, force=force, allow_docker=allow_docker)}")
+            result = execute_action(action, force=force, allow_docker=allow_docker)
+            print(f"      -> {result}")
+            failed |= not result.startswith(("stopped ", "review only:"))
     if not execute:
         print()
         print("Dry run only. Add --execute to perform these actions.")
+    return int(failed)
 
 
 def cmd_run(args) -> int:
@@ -677,6 +791,10 @@ def cmd_run(args) -> int:
     memory = read_memory()
     load1, _, _ = load_average()
     level = pressure_level(memory, load1, policy)
+    if not args.force and level not in {"red", "black"}:
+        current = health.sample()
+        if (current["swap_pages_s"] or 0) >= 256 or current.get("memory_stall_pct_10s", 0) >= 5:
+            level = "red"
     if level in {"red", "black"} and not args.force:
         runtime_audit.record_launch(session_id, "start", "blocked", policy="host-pressure")
         print(f"refusing to start lease while pressure is {level}; pass --force to override", file=sys.stderr)
@@ -699,21 +817,25 @@ def cmd_run(args) -> int:
             runtime_audit.record_launch(session_id, "start", "failed")
             print(f"zen run: launch failed: {exc.strerror}", file=sys.stderr)
             return 1
-    lease = create_lease(
-        args.klass,
-        command,
-        proc.pid,
-        os.getpgid(proc.pid),
-        ttl,
-        args.cleanup,
-        allow_kill=True,
-        budget=budget,
-        runtime=spec.runtime,
-    )
+    try:
+        lease = create_lease(
+            args.klass,
+            command,
+            proc.pid,
+            os.getpgid(proc.pid),
+            ttl,
+            args.cleanup,
+            allow_kill=True, session_owned=True,
+            budget=budget,
+            runtime=spec.runtime,
+        )
+    except (OSError, ValueError) as exc:
+        print(f"zen: could not confirm lease for PID {proc.pid}, waiting for child: {exc}", file=sys.stderr)
+        return proc.wait() or 1
     runtime_audit.record_launch(session_id, "start", "observed", resource_id=lease.id)
     print(f"lease {lease.id} pid={lease.pid} pgid={lease.pgid} class={lease.klass}")
     if lease.budget:
-        status = "enforced" if lease.runtime.get("budgets_enforced") else "advisory"
+        status = "requested (verify backend)" if lease.runtime.get("limits_requested") else "advisory"
         print(f"budget {status}: {_format_budget(lease.budget)}")
         if lease.runtime.get("fallback_reason"):
             print(f"budget fallback: {lease.runtime['fallback_reason']}")
@@ -733,7 +855,7 @@ def cmd_adopt(policy, args) -> int:
         return 1
     ttl = parse_ttl(args.ttl)
     command = _command_for_lease(proc.cmdline)
-    lease = create_lease(args.klass, command, proc.pid, proc.pgid, ttl, args.cleanup, cwd=proc.cwd, allow_kill=args.allow_kill, budget=_budget_from_args(args))
+    lease = create_lease(args.klass, command, proc.pid, proc.pgid, ttl, args.cleanup, cwd=proc.cwd, expected_proc=proc, allow_kill=args.allow_kill, budget=_budget_from_args(args))
     print(f"adopted lease {lease.id} pid={lease.pid} pgid={lease.pgid} class={lease.klass}")
     if lease.budget:
         print(f"budget advisory: {_format_budget(lease.budget)}")
@@ -759,7 +881,7 @@ def cmd_config(args) -> int:
 
 
 def cmd_leases() -> int:
-    leases = prune_dead_leases()
+    leases = snapshot_leases()
     now = time.time()
     if not leases:
         print("No leases.")
@@ -771,7 +893,7 @@ def cmd_leases() -> int:
         budget = f" budget={_format_budget(lease.budget)}" if lease.budget else ""
         runtime = ""
         if lease.runtime:
-            enforced = "enforced" if lease.runtime.get("budgets_enforced") else "advisory"
+            enforced = "requested (verify backend)" if lease.runtime.get("limits_requested") else "advisory"
             runtime = f" backend={lease.runtime.get('backend')} budgets={enforced}"
         print(f"{lease.id} pid={lease.pid} pgid={lease.pgid} class={lease.klass} ttl_remaining={remaining}{budget}{runtime} cmd={' '.join(lease.command)}")
     return 0

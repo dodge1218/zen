@@ -10,6 +10,9 @@ import tempfile
 import threading
 import time
 import unittest
+
+if sys.platform != "linux":
+    raise unittest.SkipTest("legacy Linux integration")
 from pathlib import Path
 
 from zen.actions import execute_action
@@ -471,7 +474,8 @@ class SafetyTests(unittest.TestCase):
                 os.environ["ZEN_CGROUP_ROOT"] = old_root
 
         self.assertEqual(spec.runtime["backend"], "cgroup-v2")
-        self.assertTrue(spec.runtime["budgets_enforced"])
+        self.assertTrue(spec.runtime["limits_requested"])
+        self.assertFalse(spec.runtime["budgets_enforced"])
         cgroup_path = Path(str(spec.runtime["cgroup_path"]))
         self.assertEqual((cgroup_path / "memory.max").read_text().strip(), str(64 * 1024**2))
         self.assertEqual((cgroup_path / "cpu.max").read_text().strip(), "50000 100000")
@@ -493,7 +497,8 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(spec.command[0], "systemd-run")
         self.assertIn("--scope", spec.command)
         self.assertIn("--working-directory", spec.command)
-        self.assertTrue(spec.runtime["budgets_enforced"])
+        self.assertTrue(spec.runtime["limits_requested"])
+        self.assertFalse(spec.runtime["budgets_enforced"])
         self.assertEqual(spec.runtime["properties"]["MemoryMax"], str(64 * 1024**2))
 
     def test_docker_stop_blocked_without_allow_docker(self) -> None:
@@ -534,9 +539,13 @@ class SafetyTests(unittest.TestCase):
 
         actions = plan_actions({}, [container], Policy())
 
+        self.assertEqual(actions[0].kind, "review")
+        container.container_id = "a"*64
+        _, container.labels = build_docker_run_command("busybox", [], ttl_seconds=10, now=100)
+        actions = plan_actions({}, [container], Policy())
         self.assertEqual(actions[0].kind, "docker-stop")
         self.assertTrue(actions[0].meta["owned_by_zen"])
-        self.assertEqual(actions[0].command, ["docker", "stop", "abc123"])
+        self.assertEqual(actions[0].command, ["docker", "stop", "a"*64])
 
     def test_unexpired_zen_owned_container_is_not_stopped(self) -> None:
         container = DockerContainer(
@@ -751,6 +760,9 @@ class SafetyTests(unittest.TestCase):
             meta={"owned_by_zen": True},
         )
 
+        self.assertEqual(explain_action(action, allow_docker=True)["status"], "blocked")
+        _, labels = build_docker_run_command("busybox", [], ttl_seconds=10, now=100)
+        action.meta.update(container_id="a"*64, labels=labels)
         blocked = explain_action(action, allow_docker=False)
         executable = explain_action(action, allow_docker=True)
 

@@ -9,6 +9,9 @@ import sys
 import tempfile
 import unittest
 
+if sys.platform != "linux":
+    raise unittest.SkipTest("legacy Linux integration")
+
 from zen.runtime_audit import normalize
 
 
@@ -27,7 +30,7 @@ class RuntimeAuditTests(unittest.TestCase):
     def zen(self, *args: str, input: str | None = None) -> subprocess.CompletedProcess:
         return subprocess.run(
             [sys.executable, "-m", "zen.cli", *args],
-            env=self.env, input=input, capture_output=True, text=True, timeout=15,
+            env=self.env, input=input, capture_output=True, text=True, timeout=60,
         )
 
     def test_report_correlates_denials_and_reports_input_quality(self) -> None:

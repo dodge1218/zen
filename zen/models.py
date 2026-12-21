@@ -85,6 +85,8 @@ class Lease:
     budget: dict[str, Any] = field(default_factory=dict)
     identity: dict[str, Any] = field(default_factory=dict)
     runtime: dict[str, Any] = field(default_factory=dict)
+    session_owned: bool = False
+    started_boot: float | None = None
 
     @property
     def expired_at(self) -> float | None:

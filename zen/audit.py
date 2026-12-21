@@ -90,7 +90,7 @@ def recommendations(
     out: list[Recommendation] = []
     by_name = {bucket.name: bucket for bucket in buckets}
     if memory.swap_used_pct >= 50:
-        out.append(Recommendation("watch", "Swap is high; expect lag even with free RAM. A swap refresh may help after load drops."))
+        out.append(Recommendation("watch", "Occupied swap can be historical. Check current traffic with zen status --json before changing anything."))
     if by_name.get("agents") and by_name["agents"].cpu_pct >= 100:
         out.append(Recommendation("review", "Agent CPU is the top pressure source; inspect active coding-agent runs before stopping anything."))
     if by_name.get("browsers") and by_name["browsers"].rss_kb >= 2 * 1024 * 1024:
@@ -128,13 +128,13 @@ def _process_dict(proc: ProcessInfo, redact: bool) -> dict:
 def _action_dict(action: Action, redact: bool) -> dict:
     meta = dict(action.meta)
     if redact:
-        for key in ("cmdline", "cwd", "command", "identity", "container_id", "image", "labels"):
+        for key in ("cmdline", "cwd", "command", "identity", "container_id", "image", "labels", "runtime"):
             if key in meta:
                 meta[key] = "<redacted>"
     return {
         "kind": action.kind,
         "target": _redact_target(action.target) if redact else action.target,
-        "reason": action.reason,
+        "reason": action.reason if not redact or not ('container_id' in action.meta) else "container review",
         "command": None if redact else action.command,
         "pids": action.pids,
         "risk": action.risk,

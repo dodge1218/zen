@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import math
+import re
+
 import time
 import uuid
 
@@ -24,7 +27,7 @@ def build_docker_run_command(
         raise ValueError("--ttl must be greater than zero for docker-run")
     if mem:
         _validate_memory(mem)
-    if cpu is not None and cpu <= 0:
+    if cpu is not None and not 0.01 <= cpu <= 65536:
         raise ValueError("--cpu must be greater than 0")
     if pids is not None and pids <= 0:
         raise ValueError("--pids must be greater than 0")
@@ -51,6 +54,17 @@ def build_docker_run_command(
     return args, labels
 
 
+def verified_labels(container_id, labels):
+    if not isinstance(labels, dict) or not isinstance(container_id, str):
+        return False
+    return bool(re.fullmatch("[a-f0-9]{64}", container_id)
+                and all(isinstance(labels.get(k), str) for k in (LEASE_LABEL, CREATED_LABEL, EXPIRES_LABEL))
+                and labels.get(MANAGED_LABEL) == "true"
+                and re.fullmatch("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", labels[LEASE_LABEL])
+                and all(re.fullmatch("[0-9]{1,12}", labels[k]) for k in (CREATED_LABEL, EXPIRES_LABEL))
+                and int(labels[CREATED_LABEL]) < int(labels[EXPIRES_LABEL]))
+
+
 def docker_container_expired(labels: dict[str, str], now: float | None = None) -> bool:
     try:
         expires_at = float(labels[EXPIRES_LABEL])
@@ -61,10 +75,9 @@ def docker_container_expired(labels: dict[str, str], now: float | None = None) -
 
 def docker_container_has_expiry(labels: dict[str, str]) -> bool:
     try:
-        float(labels[EXPIRES_LABEL])
+        return math.isfinite(float(labels[EXPIRES_LABEL]))
     except (KeyError, TypeError, ValueError):
         return False
-    return True
 
 
 def _validate_memory(value: str) -> None:
@@ -77,7 +90,7 @@ def _validate_memory(value: str) -> None:
         parsed = float(number)
     except ValueError as exc:
         raise ValueError("--mem must be a number with optional k/m/g/t suffix") from exc
-    if parsed <= 0:
+    if not 0 < parsed < math.inf:
         raise ValueError("--mem must be greater than 0")
     if suffix.isalpha() and suffix not in {"k", "m", "g", "t"}:
         raise ValueError("--mem suffix must be one of k, m, g, or t")

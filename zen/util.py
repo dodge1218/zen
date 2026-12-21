@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import os
-import signal
+import math
+import re
+import time
 import subprocess
 from pathlib import Path
 from typing import Iterable
@@ -29,42 +31,26 @@ def run_cmd(args: list[str], timeout: int = 5) -> subprocess.CompletedProcess[st
 
 
 def parse_ttl(value: str | None) -> int | None:
-    if not value:
+    if value is None:
         return None
-    value = value.strip().lower()
-    unit = value[-1]
-    number = value[:-1] if unit.isalpha() else value
-    mult = {"s": 1, "m": 60, "h": 3600, "d": 86400}.get(unit, 1)
-    return int(float(number) * mult)
+    match = re.fullmatch(r"([0-9]+(?:[.][0-9]+)?|[.][0-9]+)([smhd]?)", value.strip().lower())
+    if not match:
+        raise ValueError("invalid TTL (use seconds or s, m, h, d)")
+    seconds = float(match[1]) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[match[2]]
+    if not 1 <= seconds < 2**53:
+        raise ValueError("TTL must be at least one second and representable")
+    return math.ceil(seconds)
 
 
-def kill_process_tree(root: int, sig: int = signal.SIGTERM) -> None:
-    for child in child_pids(root):
-        kill_process_tree(child, sig=sig)
+def boot_id() -> str:
+    return read_text(Path("/proc/sys/kernel/random/boot_id")).strip()
+
+
+def boot_time() -> float | None:
     try:
-        os.kill(root, sig)
-    except ProcessLookupError:
-        pass
-    except PermissionError:
-        pass
-
-
-def child_pids(pid: int) -> list[int]:
-    children: list[int] = []
-    proc = Path("/proc")
-    for entry in proc.iterdir():
-        if not entry.name.isdigit():
-            continue
-        stat = read_text(entry / "stat")
-        if not stat:
-            continue
-        try:
-            _, _, ppid = parse_stat(stat)[:3]
-        except ValueError:
-            continue
-        if ppid == pid:
-            children.append(int(entry.name))
-    return children
+        return time.clock_gettime(time.CLOCK_BOOTTIME)
+    except (AttributeError, OSError):
+        return None
 
 
 def parse_stat(stat: str) -> tuple[str, str, int, int, int]:
@@ -78,6 +64,8 @@ def parse_stat_with_start_time(stat: str) -> tuple[str, str, int, int, int, int 
         raise ValueError("bad stat")
     name = stat[stat.find("(") + 1 : left]
     fields = stat[left + 2 :].split()
+    if len(fields) < 4:
+        raise ValueError("incomplete stat")
     state = fields[0]
     ppid = int(fields[1])
     pgid = int(fields[2])
@@ -106,6 +94,7 @@ def process_identity(pid: int) -> dict[str, int | str | None]:
             break
     return {
         "pid": pid,
+        "boot_id": boot_id(),
         "uid": uid,
         "pgid": pgid,
         "sid": sid,
@@ -115,25 +104,16 @@ def process_identity(pid: int) -> dict[str, int | str | None]:
 
 
 def identity_matches(pid: int, expected: dict | None) -> bool:
-    if not expected:
+    if not isinstance(expected, dict) or not expected.get("boot_id"):
         return False
     current = process_identity(pid)
     if not current:
         return False
-    required_keys = ("uid", "pgid", "sid", "start_time_ticks")
+    required_keys = ("boot_id", "pid", "uid", "pgid", "sid", "start_time_ticks")
     for key in required_keys:
         if expected.get(key) is None or current.get(key) != expected.get(key):
             return False
     return True
-
-
-def kill_process_group(pgid: int, sig: int = signal.SIGTERM) -> None:
-    try:
-        os.killpg(pgid, sig)
-    except ProcessLookupError:
-        pass
-    except PermissionError:
-        pass
 
 
 def unique_ints(values: Iterable[int]) -> list[int]:
