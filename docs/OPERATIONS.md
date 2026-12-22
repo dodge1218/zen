@@ -2,6 +2,8 @@
 
 ## Reading the sample
 
+For development builds, see [agent trees, known-good snapshots and Windows review](AGENT-DIAGNOSTICS.md). Run `zen history --baseline` when the machine feels responsive. `zen doctor` compares against that reference without writing a sample.
+
 Each summary uses roughly a quarter second of host CPU counters. Linux uses MemAvailable so normal file caching alone need not trigger a warning. It also reads swap page movements, task creation including threads and available 10-second PSI averages. The estimate takes the minimum of visible ancestor cgroup v2 memory margins and host availability. Quotas and affinity can reduce effective logical CPU count. Aggregate busy percentage cannot establish that the CPUs a particular process can use are idle. Hidden limits, reservations by other users and host load behind WSL may invalidate the forecast.
 
 On Windows GetPerformanceInfo supplies physical availability and current commit margin. Zen uses the smaller value. GetSystemTimes includes idle in kernel time. Windows swap rate is unknown. A high commit level cannot tell you whether the computer is actively paging. `zen doctor` shows the largest visible PIDs by working set, which may share memory. Match PID in Task Manager's Details tab. Linux doctor includes process classification and planned cleanup. Process CPU and memory rankings are hints. Neither system identifies GPU, memory bandwidth, thermal throttling or which container caused a stall. Check native performance counters and per-container tools for those questions.
@@ -17,7 +19,7 @@ These are heuristic warning thresholds, without calibration to a particular mach
 
 ## Admission and recovery
 
-`zen check --mib 3072 --workers 4 --cores 1 --history-class proof --json` uses the larger of 3072 MiB and the largest recorded successful root peak for that label among the last 100 receipts. A label is user-supplied. Do not mix different projects or input sizes. Give the resulting estimate plus any needed tree margin to queue. No automatic learning or ETA. Missing peaks do not lower your estimate.
+`zen check --mib 3072 --workers 4 --cores 1 --history-class proof --json` uses the larger of 3072 MiB and the largest available root high-water mark or sampled tree peak from successful jobs for that label among the last 100 receipts. A label is user-supplied. Do not mix different projects or input sizes. Give the resulting estimate plus any needed tree margin to queue. No automatic learning or ETA. Missing peaks do not lower your estimate.
 
 The calculation subtracts the larger of requested and active floors and all running or starting reservations. A pool additionally caps total declared memory. The tightest active pool applies. Divide spare MiB and spare idle logical cores by per-worker requests and round down, bounded by requested workers. Already resident jobs may be counted in both the sample and reservations. This can cause false waits. Sampling and launching take time and unrelated work can consume the space. A check writes nothing and does not consider waiter order.
 
@@ -29,9 +31,9 @@ On later submissions, absent owners and mismatched creation times release ticket
 
 ## State, privacy and removal
 
-The default state path is `~/.local/state/zen` on both platforms. Set ZEN_STATE_DIR to a private local directory to isolate projects. The queue database stores workload label, resource requests, sampled host counters, timing, exit status and sampled root counters where available. Active tickets store PID and creation identity. Queue never persists argv. No data is sent to a service. MCP clients can forward tool results, so configure only trusted clients.
+The default state path is `~/.local/state/zen` on both platforms. Set ZEN_STATE_DIR to a private local directory to isolate projects. The queue database stores workload label, resource requests, sampled host counters, timing, exit status and sampled root and tree counters where available. Active tickets store PID and creation identity. Queue never persists argv. No data is sent to a service. MCP clients can forward tool results, so configure only trusted clients.
 
-Sampling is approximately every 200 ms. RSS mean is a sample mean. Peak is an observed OS high-water mark. CPU and I/O are last observed cumulative root counters. Short Linux jobs may have no measurements. Windows launchers can hide the real worker behind a wrapper. Windows transfer bytes include non-disk I/O. Linux uses procfs storage counters and reports major faults, which also include file-backed reads. No summing descendants or attributing host swap to a child. Exit status and signal alone cannot establish OOM. Logical retention is 100 queue receipts. SQLite may retain deleted pages.
+Root sampling is approximately every 200 ms. RSS mean is a sample mean. Peak is an observed OS high-water mark. CPU and I/O are last observed cumulative root counters. Short Linux jobs may have no measurements. Windows launchers can hide the real worker behind a wrapper. Windows transfer bytes include non-disk I/O. Linux uses procfs storage counters and reports major faults, which also include file-backed reads. Tree memory is measured separately using private working sets or proportional shares. Zen cannot attribute host swap to an individual child. Exit status and signal alone cannot establish OOM. Logical retention is 100 queue receipts. SQLite may retain deleted pages.
 
 Legacy Linux leases can store paths and full commands. Events and history rotate by size with three backups. Audit journal and corrupt-file backups need manual retention. Reports can expose process names, tags, PIDs, user-supplied labels and linkable host IDs. Redaction reduces detail and does not anonymize. Avoid secrets in arguments and labels. Keep state private and review exports before sharing. See [safety](SAFETY.md).
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from .config import state_dir
 
@@ -59,10 +59,18 @@ def read_history(limit: int | None = None) -> list[dict[str, Any]]:
     return _read_jsonl(state_dir(create=False) / "history.jsonl", limit=limit)
 
 
+def iter_history() -> Iterator[dict[str, Any]]:
+    """Stream comparison input without materializing the whole audit history."""
+    try:
+        with (state_dir(create=False) / "history.jsonl").open(errors="replace") as stream:
+            yield from _records(stream)
+    except OSError:
+        return
+
+
 def _read_jsonl(path: Path, limit: int | None = None) -> list[dict[str, Any]]:
     if not path.exists():
         return []
-    items: list[dict[str, Any]] = []
     try:
         lines = path.read_text(errors="replace").splitlines()
     except OSError:
@@ -73,14 +81,17 @@ def _read_jsonl(path: Path, limit: int | None = None) -> list[dict[str, Any]]:
         selected = lines[-limit:]
     else:
         selected = lines
-    for line in selected:
+    return list(_records(selected))
+
+
+def _records(lines) -> Iterator[dict[str, Any]]:
+    for line in lines:
         try:
             item = json.loads(line)
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
             continue
         if isinstance(item, dict):
-            items.append(item)
-    return items
+            yield item
 
 
 def _rotate_if_needed(path: Path, max_bytes: int, keep: int) -> None:

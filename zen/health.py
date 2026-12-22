@@ -97,7 +97,7 @@ def reasons(s):
     return issues
 
 
-def describe(s):
+def describe(s, *, advice=True):
     reasons_now = reasons(s)
     paging = s["swap_pages_s"]
     print("Machine health:", ", ".join(reasons_now) or "no warning in sampled counters")
@@ -110,6 +110,8 @@ def describe(s):
     if s.get("swap_used_mib") and paging == 0:
         print("Occupied swap may be historical. No transfers seen during the sample.")
     print("Swap traffic:", "unknown" if paging is None else f"{paging:.1f} pages/s")
+    if not advice:
+        return
     if reasons_now:
         print("Wait and sample again before heavy work. A delay may reduce contention but costs time.")
     else:

@@ -5,7 +5,7 @@ import sqlite3
 import subprocess
 import math
 
-from . import admission, health
+from . import admission, diagnostics, health, history
 import hashlib
 import json
 import os
@@ -66,7 +66,7 @@ def dispatch(argv):
         job.add_argument("--reserve-cores", type=float, default=1)
         job.add_argument("--pool-mib", type=int, help="Additional shared ceiling on queued reservations.")
         if name == "check":
-            job.add_argument("--history-class", help="Raise the forecast to at least this class's largest recorded root peak.")
+            job.add_argument("--history-class", help="Raise the forecast to at least this class's largest recorded root or sampled tree peak.")
             job.add_argument("--workers", type=int, default=1)
             job.add_argument("--json", action="store_true")
         else:
@@ -114,6 +114,7 @@ def dispatch(argv):
     smoke.add_arguments(smoke_p)
     history_p = sub.add_parser("history", help="Record or show pressure history snapshots.")
     history_p.add_argument("--record", action="store_true", help="Record one pressure snapshot.")
+    history_p.add_argument("--baseline", action="store_true", help="Record a reference when the machine feels responsive.")
     history_p.add_argument("--limit", type=int, default=10)
     history_p.add_argument("--json", action="store_true")
     report_p = sub.add_parser("report", help="Emit a redacted fleet/reporting payload.")
@@ -187,7 +188,7 @@ def dispatch(argv):
             print(f"{result['decision'].upper()}  {result['workers_fit']}/{args.workers} workers fit the forecast.")
             print(f"After reserves: {result['free_mib']} MiB, {result['free_cores']} idle CPU cores.")
             if args.history_class:
-                print(f"Estimate: {result['estimate_mib']} MiB including {result['historical_samples']} recorded root peaks.")
+                print(f"Estimate: {result['estimate_mib']} MiB including {result['historical_samples']} successful root/tree measurements.")
             if result["warnings"]:
                 print("Host warnings:", ", ".join(result["warnings"]))
             if result["reasons"]:
@@ -197,17 +198,25 @@ def dispatch(argv):
     if args.cmd == "stats":
         print(json.dumps(admission.inspect_queue(history=True), indent=2))
         return 0
-    if args.cmd in ("status", "doctor"):
+    if args.cmd == "history":
+        if sys.platform not in ("linux", "win32"):
+            parser.error("history requires Windows or Linux")
+        policy = default_policy() if sys.platform == "linux" else None
+        return cmd_history(policy, args.record or args.baseline, args.limit, args.json, args.baseline)
+    if args.cmd == "doctor":
+        result, _ = diagnostics.diagnose(local=not args.json)
+        if args.json:
+            print(json.dumps(result))
+            return 0
+        diagnostics.describe(result)
+        if sys.platform == "win32":
+            return 0
+    if args.cmd == "status":
         s = health.sample()
         if args.json:
             print(json.dumps(dict(s, warnings=health.reasons(s))))
             return 0
         health.describe(s)
-        if sys.platform == "win32" and args.cmd == "doctor":
-            from .windows import largest
-            print("Largest visible working sets (may share pages):")
-            for mib, pid in largest():
-                print(f"  PID {pid}: {mib} MiB")
         if sys.platform != "linux" or getattr(args, "brief", False):
             return 0
     if sys.platform != "linux":
@@ -247,8 +256,6 @@ def dispatch(argv):
         return cmd_docker(policy)
     if args.cmd == "events":
         return cmd_events(limit=args.limit, json_output=args.json)
-    if args.cmd == "history":
-        return cmd_history(policy, record=args.record, limit=args.limit, json_output=args.json)
     if args.cmd == "report":
         return cmd_report(
             policy,
@@ -537,17 +544,46 @@ def cmd_events(limit: int, json_output: bool) -> int:
     return 0
 
 
-def cmd_history(policy, record: bool, limit: int, json_output: bool) -> int:
+def cmd_history(policy, record: bool, limit: int, json_output: bool, baseline=False) -> int:
     if record:
-        snapshot = build_history_snapshot(policy)
+        if sys.platform == "win32" or baseline:
+            report, summary = diagnostics.diagnose(recording=True)
+            if sys.platform == "win32":
+                snapshot = dict(schema_version=1, ts=time.time(), platform="win32",
+                                pressure="warning" if report["warnings"] else "no warning",
+                                memory=dict(mem_available_kb=report["available_mib"] * 1024,
+                                            mem_total_kb=report["total_mib"] * 1024))
+            else:
+                snapshot = build_history_snapshot(policy)
+            snapshot.update(baseline=baseline, scope=history.scope(), diagnostics=summary)
+        else:
+            snapshot = build_history_snapshot(policy)
         log_history(snapshot)
         log_event(
             "history_snapshot_recorded",
             pressure=snapshot["pressure"],
-            swap_used_kb=snapshot["memory"]["swap_used_kb"],
+            swap_used_kb=snapshot["memory"].get("swap_used_kb"),
             mem_available_kb=snapshot["memory"]["mem_available_kb"],
         )
     snapshots = read_history(limit=max(0, limit))
+    if sys.platform == "win32":
+        snapshots = [s for s in snapshots if s.get("scope") == history.scope()
+                     and history.valid_summary(s.get("diagnostics"))
+                     and type(s.get("ts")) in (float, int) and 1 <= s["ts"] <= time.time()]
+        delta = history.compare_baseline(snapshots[-2], snapshots[-1]["diagnostics"]) if len(snapshots) >= 2 else None
+        if json_output:
+            print(json.dumps(dict(snapshots=snapshots, delta=delta)))
+        else:
+            if not snapshots:
+                print("No snapshots. Run zen history --baseline when the machine feels responsive.")
+            for row in snapshots:
+                info = row["diagnostics"]
+                stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(row["ts"]))
+                print(f"{stamp}  available {info['available_mib']} MiB  CPU {info['cpu_busy_pct']}%"
+                      + ("  baseline" if row.get("baseline") else ""))
+            if delta:
+                print(f"Change in available RAM {delta['available_mib']:+} MiB, CPU {delta['cpu_points']:+.1f} points")
+        return 0
     if json_output:
         payload = {"snapshots": snapshots}
         if len(snapshots) >= 2:
@@ -561,7 +597,7 @@ def cmd_history(policy, record: bool, limit: int, json_output: bool) -> int:
         ts = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(float(snapshot.get("ts", 0))))
         memory = snapshot.get("memory", {})
         print(
-            f"{ts} pressure={snapshot.get('pressure', 'unknown')} "
+            f"{ts} {'baseline ' if snapshot.get('baseline') else ''}pressure={snapshot.get('pressure', 'unknown')} "
             f"swap={fmt_kb(int(memory.get('swap_used_kb', 0)))} "
             f"avail={fmt_kb(int(memory.get('mem_available_kb', 0)))}"
         )

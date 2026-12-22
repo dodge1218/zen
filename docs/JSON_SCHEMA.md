@@ -6,6 +6,12 @@ Check includes sample, advisory, decision (fit or wait), workers_fit, requested,
 
 Stats returns an array of up to 100 receipts, newest insertion first. Each carries schema_version 1, workload, requested, enforced, status, exit_code, wait_s, elapsed_s and finished (Unix seconds). Status can be completed, failed, signal, cancelled, timeout, interrupted or launch_failed. Optional fields include sample, cpu_s, peak_bytes, mean_rss_bytes, rss_samples, major_faults, read_bytes and write_bytes. Treat absent measurements as unknown. Child exit codes are raw, including negative Linux signals. An interrupted wrapper may have no exit code for the child.
 
+### Development additions
+
+`zen doctor --json` adds `inventory_available` and `recommendations`. If inventory is available, `tree_metric` names the memory basis, `tree_interval_s` the observation interval, and `skipped_processes` the number of listed entries missing from the final sample. `trees` contains PID-free groups with kind, processes, measured, memory_bytes, root_bytes, descendant_bytes, cpu_pct and cpu_measured. CPU uses 100% per logical core. `groups` aggregates by recognized root kind. `since_baseline` is null without a compatible marker. Otherwise it reports the reference timestamp, changes in available and usable MiB, CPU percentage points and group changes. Missing memory coverage yields a null group delta. Windows review uses `review_evidence_available`, `review_count` and `review_observations`. These fields never authorize action.
+
+`zen stats` keeps the original root counters. New receipts may add `tree_metric` (private_working_set or pss), `tree_peak_bytes`, `tree_peak_processes`, `tree_peak_measured`, `tree_max_processes`, `tree_samples`, `tree_partial_samples`, `tree_skipped`, `tree_cpu_s`, `tree_cpu_intervals` and `tree_cpu_partial_intervals`. Null or missing means unknown. See [measurement limits](AGENT-DIAGNOSTICS.md). Older receipts remain readable.
+
 The following contracts cover the Linux management commands. In this candidate, redacted report events expose only kind and ts when present. Runtime metadata may include limits_requested and budgets_enforced. The latter remains false without verification.
 
 # `zen clean --json` Schema

@@ -1,0 +1,124 @@
+{
+  "platform": "win32",
+  "python": "3.13.15",
+  "metric": "private_working_set",
+  "trials": [
+    {
+      "group_delta": 67117056,
+      "exact_membership": true,
+      "tree_delta": 67117056,
+      "root_delta": 0,
+      "receipt_members": 3,
+      "tree_peak": 89833472,
+      "root_peak": 15716352,
+      "samples": 3,
+      "partial": 0
+    },
+    {
+      "group_delta": 67117056,
+      "exact_membership": true,
+      "tree_delta": 67117056,
+      "root_delta": 0,
+      "receipt_members": 3,
+      "tree_peak": 89825280,
+      "root_peak": 15740928,
+      "samples": 3,
+      "partial": 0
+    },
+    {
+      "group_delta": 67117056,
+      "exact_membership": true,
+      "tree_delta": 67117056,
+      "root_delta": 0,
+      "receipt_members": 3,
+      "tree_peak": 90083328,
+      "root_peak": 15720448,
+      "samples": 3,
+      "partial": 0
+    },
+    {
+      "group_delta": 67117056,
+      "exact_membership": true,
+      "tree_delta": 67117056,
+      "root_delta": 0,
+      "receipt_members": 3,
+      "tree_peak": 89808896,
+      "root_peak": 15384576,
+      "samples": 3,
+      "partial": 0
+    },
+    {
+      "group_delta": 67117056,
+      "exact_membership": true,
+      "tree_delta": 67117056,
+      "root_delta": 0,
+      "receipt_members": 3,
+      "tree_peak": 90329088,
+      "root_peak": 15679488,
+      "samples": 3,
+      "partial": 0
+    }
+  ],
+  "doctor": [
+    {
+      "old": {
+        "seconds": 0.4473,
+        "cpu_s": 0.15625,
+        "peak": 24694784
+      },
+      "new": {
+        "seconds": 0.5295,
+        "cpu_s": 0.15625,
+        "peak": 26300416
+      }
+    },
+    {
+      "new": {
+        "seconds": 0.5296,
+        "cpu_s": 0.25,
+        "peak": 26578944
+      },
+      "old": {
+        "seconds": 0.463,
+        "cpu_s": 0.171875,
+        "peak": 24899584
+      }
+    },
+    {
+      "old": {
+        "seconds": 0.4656,
+        "cpu_s": 0.1875,
+        "peak": 24981504
+      },
+      "new": {
+        "seconds": 0.5278,
+        "cpu_s": 0.265625,
+        "peak": 26472448
+      }
+    },
+    {
+      "new": {
+        "seconds": 0.5305,
+        "cpu_s": 0.203125,
+        "peak": 26525696
+      },
+      "old": {
+        "seconds": 0.4691,
+        "cpu_s": 0.140625,
+        "peak": 24903680
+      }
+    },
+    {
+      "old": {
+        "seconds": 0.4727,
+        "cpu_s": 0.15625,
+        "peak": 24735744
+      },
+      "new": {
+        "seconds": 0.5338,
+        "cpu_s": 0.25,
+        "peak": 26415104
+      }
+    }
+  ]
+}

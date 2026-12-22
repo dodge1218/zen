@@ -1,0 +1,80 @@
+{
+  "hardware": {
+    "schema_version": 1,
+    "requested": 6,
+    "economic_limit": 4,
+    "economic_fit": false,
+    "hardware_fit": false,
+    "hardware_limit": 2,
+    "workers_fit": 2,
+    "advisory": true,
+    "decision": "defer"
+  },
+  "economic": {
+    "schema_version": 1,
+    "requested": 6,
+    "economic_limit": 1,
+    "economic_fit": false,
+    "hardware_fit": false,
+    "hardware_limit": 2,
+    "workers_fit": 1,
+    "advisory": true,
+    "decision": "defer"
+  },
+  "no_cash": {
+    "schema_version": 1,
+    "requested": 6,
+    "economic_limit": 0,
+    "economic_fit": false,
+    "hardware_fit": false,
+    "hardware_limit": 2,
+    "workers_fit": 0,
+    "advisory": true,
+    "decision": "defer"
+  },
+  "synthetic": {
+    "schema_version": 1,
+    "processed_tokens": 35,
+    "usd_metered": 0.0,
+    "cost_basis": "calculated",
+    "status": "completed",
+    "exit_code": 0,
+    "elapsed_s": 1.4345,
+    "wait_s": 0.2909,
+    "root_cpu_s": 0.015625,
+    "root_peak_bytes": 4784128,
+    "tree_metric": "private_working_set",
+    "tree_cpu_s": 0.078125,
+    "tree_peak_bytes": 12804096,
+    "tree_samples": 2,
+    "tree_partial_samples": 0,
+    "tree_skipped": 0,
+    "tree_cpu_intervals": 1,
+    "tree_cpu_partial_intervals": 1
+  },
+  "verification": {
+    "schema_version": 1,
+    "processed_tokens": null,
+    "usd_metered": null,
+    "cost_basis": "unavailable",
+    "status": "completed",
+    "exit_code": 0,
+    "elapsed_s": 4.4033,
+    "wait_s": 0.2873,
+    "root_cpu_s": 0.015625,
+    "root_peak_bytes": 4784128,
+    "tree_metric": "private_working_set",
+    "tree_cpu_s": 0.421875,
+    "tree_peak_bytes": 84828160,
+    "tree_samples": 5,
+    "tree_partial_samples": 1,
+    "tree_skipped": 0,
+    "tree_cpu_intervals": 4,
+    "tree_cpu_partial_intervals": 4
+  },
+  "notes": [
+    "Windows 2026-12-21, TaskRail 0.2.0 and Zen 0.2.0rc2.dev0. Run IDs omitted.",
+    "Synthetic refers to test usage attached to a real self-finishing sleep fixture.",
+    "Verification is the real model-free TaskRail acceptance run. No linked usage event."
+  ]
+}

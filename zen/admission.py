@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 
+from .trees import TreeMeter
 from .config import state_dir
 from .health import sample, reasons
 from .util import read_text
@@ -151,9 +152,10 @@ def check(history_class=None, **options):
     peaks = []
     if history_class is not None:
         for item in inspect_queue(history=True):
-            peak = item.get("peak_bytes")
+            values = [item.get(k) for k in ("peak_bytes", "tree_peak_bytes")]
+            peak = max((v for v in values if type(v) is int and 0 < v < 2**63), default=0)
             if (item.get("workload") == history_class and item.get("status") == "completed"
-                    and type(peak) is int and 0 < peak < 2**63):
+                    and peak):
                 peaks.append((peak + 1048575) // 1048576)
         options["mib"] = max([options["mib"]] + peaks)
     result = forecast(sample(), inspect_queue(), **options)
@@ -175,6 +177,7 @@ def acquire(db, ticket, s, options):
 
 def monitor(child, identity):
     stats = {}
+    tree = TreeMeter()
     total = count = 0
     while True:
         try:
@@ -188,13 +191,15 @@ def monitor(child, identity):
             snap.pop("identity")
             snap.pop("rss_bytes", None)
             stats.update(snap)
+            if child.poll() is None:
+                tree.observe(child.pid, identity)
         if child.poll() is not None:
             break
         try:
             child.wait(timeout=0.2)
         except subprocess.TimeoutExpired:
             continue
-    return dict(stats, rss_samples=count, mean_rss_bytes=total // count if count else None)
+    return dict(stats, **tree.stats, rss_samples=count, mean_rss_bytes=total // count if count else None)
 
 
 def queue(command, *, wait, priority, label, **options):

@@ -3,7 +3,7 @@ import json
 import sqlite3
 import sys
 
-from . import __version__, admission, health
+from . import __version__, admission, diagnostics, health
 
 VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 FIELDS = {
@@ -17,9 +17,10 @@ FIELDS = {
 TOOLS = [
     dict(name=name, description=description, annotations={"readOnlyHint": True},
          inputSchema=dict(type="object", properties=fields, additionalProperties=False,
-                          required=["mib"] if fields else []))
+                          required=["mib"] if "mib" in fields else []))
     for name, description, fields in (
-        ("zen_status", "Sample machine pressure without process names or IDs.", {}),
+        ("zen_status", "Sample pressure. Optional diagnostics add tree groups and baseline changes without PIDs.",
+         {"diagnostics": {"type": "boolean"}}),
         ("zen_check", "Estimate how many new workers fit. Does not reserve or launch.", FIELDS),
     )
 ]
@@ -30,7 +31,11 @@ def call(params):
     args = params.get("arguments", {})
     if not isinstance(args, dict):
         raise ValueError
-    if name == "zen_status" and not args:
+    if name == "zen_status" and args.keys() <= {"diagnostics"}:
+        if type(args.get("diagnostics", False)) is not bool:
+            raise ValueError
+        if args.get("diagnostics"):
+            return diagnostics.diagnose()[0]
         s = health.sample()
         return dict(s, warnings=health.reasons(s))
     if name == "zen_check" and "mib" in args and args.keys() <= FIELDS.keys() and None not in args.values():

@@ -27,6 +27,10 @@ On a busy 32 GB laptop, **one Zen command returned a worker estimate in 0.63 sec
 
 ## Install Zen
 
+**Development checkout** · For the new diagnostics, run `python -m zen doctor` from the repository with Python 3.10+ on Windows or Linux. No install needed. Use `python -m zen` in place of `zen` below, or run `python -m pip install .` inside a virtual environment for the CLI and MCP entry points.
+
+**Published 0.2.0rc1** · The existing release predates tree accounting, Windows helper review and the baseline comparison.
+
 Download the [Python wheel](https://github.com/dodge1218/zen/releases/download/v0.2.0rc1/zen_agent-0.2.0rc1-py3-none-any.whl) and [checksums](https://github.com/dodge1218/zen/releases/download/v0.2.0rc1/SHA256SUMS). From the download folder, use Python 3.10 or newer. No account, model, daemon or extra runtime packages required.
 
 **Windows PowerShell**
@@ -69,7 +73,15 @@ This Windows sample shows why a machine can feel fine and still have little room
 - **Linux** adds process classification, swap traffic, pressure stalls and visible cgroup limits where available. Occupied swap alone can be historical.
 - **WSL** sees the guest. Host capacity and cross-environment coordination are unverified.
 
+### What changed since the machine felt fast?
+
+In the development version, run `zen history --baseline` once when things feel responsive. Later, run `zen doctor`. It compares available RAM, usable headroom, CPU load and visible workload groups. The local view shows how much memory sits in descendants of a small launcher. Only explicit history commands save a snapshot.
+
+In [five controlled Windows trials](docs/AGENT-DIAGNOSTICS.md), two helpers allocated 64 MiB together. The launcher alone showed **0 MiB change**. The tree showed **64.01 MiB**. The richer JSON diagnostic added a median 62 ms per paired check.
+
 ### Which background jobs deserve a second look?
+
+**Windows development version** · Run `zen history --record` while agents have helpers. Later, `zen doctor` can point out previously observed helpers whose parent is missing. Confirm the PID, owner and purpose in Task Manager and the original terminal. A detached server can look identical. No Windows cleanup runs.
 
 **Linux only** · `zen clean --json` previews candidates without stopping anything. Look for expired leases and possible temporary workers. Match the PID to its owner, terminal and recent work before drawing conclusions.
 
@@ -88,17 +100,17 @@ zen stats
 
 Replace the example with your command. Three 2 GiB declarations fit this 6 GiB pool at most. Zen also leaves 4096 MiB and one idle logical CPU by default. All participants must use the same host, user, PID namespace and local state.
 
-**Cooperative only.** The pool tracks requests. It cannot cap actual memory use or protect against an unrelated launch. Receipts sample the root process, so detached or child work can be missed. An interrupted launch handoff may require [manual recovery](docs/OPERATIONS.md#admission-and-recovery).
+**Cooperative only.** The pool tracks requests. It cannot cap actual memory use or protect against an unrelated launch. The development version samples visible descendants as well as the root. Detached and short-lived work can be missed. An interrupted launch handoff may require [manual recovery](docs/OPERATIONS.md#admission-and-recovery).
 
 ## Connect your agent
 
-For Claude Code, Codex, OpenClaw or another local runner, use the [short instruction](docs/AGENT-INSTRUCTION.md), [skill](skills/zen/SKILL.md) or [read-only MCP tools](docs/AGENTS.md). No TaskRail dependency.
+For Claude Code, Codex, OpenClaw or another local runner, use the [short instruction](docs/AGENT-INSTRUCTION.md), [skill](skills/zen/SKILL.md) or [read-only MCP tools](docs/AGENTS.md). The [optional TaskRail example](docs/TASKRAIL.md) combines a caller-supplied economic allowance with Zen's hardware forecast. Both CLIs remain independent.
 
 > Run `zen status --json` and `zen check --mib M --workers N --json` before substantial local work. Substitute a defensible peak per worker and the requested count. Tell me how many fit and what is uncertain. Defer excess work. Leave existing jobs, services and swap alone.
 
 ## Evidence and limits
 
-Across [45 timed trials](docs/RESULTS.md), Zen finished slower in every paired comparison. A fixed concurrency cap matched the constrained payload peaks. Zen added a median **1.43–1.74 seconds per three-job batch** versus that cap, depending on workload. A separate Windows probe measured 25.3 MiB median peak per queue wrapper. No general speedup, reclaimed RAM or fewer failures were demonstrated.
+In 0.2.0rc1, across [45 timed trials](docs/RESULTS.md), Zen finished slower in every paired comparison. A fixed concurrency cap matched the constrained payload peaks. Zen added a median **1.43–1.74 seconds per three-job batch** versus that cap, depending on workload. A separate Windows probe measured 25.3 MiB median peak per queue wrapper. No general speedup, reclaimed RAM or fewer failures were demonstrated.
 
 Live Docker operations, systemd limits and swap cycling remain unverified. Review the [Linux safety boundaries](docs/SAFETY.md) before changing resources.
 
