@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="484" viewBox="0 0 1040 484" font-family="Segoe UI,Arial,sans-serif"><rect width="1040" height="484" rx="0" fill="#101d25"/>
+<path d="M0 64 H1040" stroke="#29404a"/>
+<g font-size="19" font-weight="600"><text x="32" y="40" font-family="Consolas,monospace" fill="#75ebc7">04 / 04</text><text x="127" y="40" fill="#f2f8f6">Two terminals share a 192 MiB allowance</text><text x="1004" y="40" fill="#93b0bf" font-size="15" text-anchor="end" letter-spacing="1">RECORDED   /   TASKRAIL</text></g>
+<g font-size="23" fill="#a3bbc4"><text x="290" y="144">First submission</text><text x="686" y="144">After release</text></g>
+<path d="M258 165 H977 M258 258 H977 M258 350 H977 M636 112 V350" fill="none" stroke="#38515e" stroke-width="2"/>
+<g font-size="25" font-weight="600" fill="#f2f8f6"><text x="46" y="220">A  /  Test suite</text><text x="46" y="315">B  /  Replay</text></g>
+<g font-size="23" font-weight="600"><rect x="278" y="181" width="320" height="60" rx="10" fill="#75ebc7"/><text x="300" y="219" fill="#101d25">Runs   ·   128 MiB</text>
+<text x="686" y="220" fill="#a3bbc4">Finished</text>
+<rect x="278" y="275" width="320" height="60" rx="10" fill="none" stroke="#ffbf72" stroke-width="2"/><text x="300" y="313" fill="#ffbf72">Deferred   ·   64 MiB left</text>
+<rect x="666" y="275" width="300" height="60" rx="10" fill="#75ebc7"/><text x="688" y="313" fill="#101d25">Retry runs   ·   128 MiB</text></g>
+<text x="46" y="423" font-size="22" fill="#c4d5dc">Each job requested 128 MiB. The pool tracks requests. Actual RAM use can differ.</text></svg>

@@ -1,0 +1,482 @@
+[
+    {
+        "block":  1,
+        "task":  "status",
+        "tool":  "native",
+        "ms":  262.05,
+        "available_mib":  5895,
+        "commit_free_mib":  4738,
+        "busy_pct":  62.7,
+        "workers_fit":  null
+    },
+    {
+        "block":  1,
+        "task":  "status",
+        "tool":  "zen",
+        "ms":  879.88,
+        "available_mib":  5793,
+        "commit_free_mib":  4657,
+        "busy_pct":  68.2,
+        "workers_fit":  null
+    },
+    {
+        "block":  1,
+        "task":  "doctor",
+        "tool":  "native",
+        "ms":  325.36,
+        "available_mib":  5798,
+        "commit_free_mib":  4643,
+        "busy_pct":  56.1,
+        "workers_fit":  null
+    },
+    {
+        "block":  1,
+        "task":  "doctor",
+        "tool":  "zen",
+        "ms":  769.07,
+        "available_mib":  null,
+        "commit_free_mib":  null,
+        "busy_pct":  null,
+        "workers_fit":  null
+    },
+    {
+        "block":  1,
+        "task":  "check",
+        "tool":  "native",
+        "ms":  260.49,
+        "available_mib":  6013,
+        "commit_free_mib":  4901,
+        "busy_pct":  50.6,
+        "workers_fit":  0
+    },
+    {
+        "block":  1,
+        "task":  "check",
+        "tool":  "zen",
+        "ms":  770.84,
+        "available_mib":  5934,
+        "commit_free_mib":  4829,
+        "busy_pct":  34.2,
+        "workers_fit":  0
+    },
+    {
+        "block":  1,
+        "task":  "both",
+        "tool":  "native",
+        "ms":  328.96,
+        "available_mib":  5935,
+        "commit_free_mib":  4812,
+        "busy_pct":  49.6,
+        "workers_fit":  0
+    },
+    {
+        "block":  1,
+        "task":  "both",
+        "tool":  "zen",
+        "ms":  1694.63,
+        "available_mib":  5693,
+        "commit_free_mib":  4454,
+        "busy_pct":  33.6,
+        "workers_fit":  0
+    },
+    {
+        "block":  2,
+        "task":  "status",
+        "tool":  "zen",
+        "ms":  639.93,
+        "available_mib":  5710,
+        "commit_free_mib":  4481,
+        "busy_pct":  18.3,
+        "workers_fit":  null
+    },
+    {
+        "block":  2,
+        "task":  "status",
+        "tool":  "native",
+        "ms":  264.96,
+        "available_mib":  5720,
+        "commit_free_mib":  4487,
+        "busy_pct":  27.4,
+        "workers_fit":  null
+    },
+    {
+        "block":  2,
+        "task":  "doctor",
+        "tool":  "zen",
+        "ms":  673.22,
+        "available_mib":  null,
+        "commit_free_mib":  null,
+        "busy_pct":  null,
+        "workers_fit":  null
+    },
+    {
+        "block":  2,
+        "task":  "doctor",
+        "tool":  "native",
+        "ms":  285.94,
+        "available_mib":  5706,
+        "commit_free_mib":  4476,
+        "busy_pct":  29.4,
+        "workers_fit":  null
+    },
+    {
+        "block":  2,
+        "task":  "check",
+        "tool":  "zen",
+        "ms":  629.73,
+        "available_mib":  5705,
+        "commit_free_mib":  4462,
+        "busy_pct":  20.2,
+        "workers_fit":  0
+    },
+    {
+        "block":  2,
+        "task":  "check",
+        "tool":  "native",
+        "ms":  258.93,
+        "available_mib":  5759,
+        "commit_free_mib":  4555,
+        "busy_pct":  19.8,
+        "workers_fit":  0
+    },
+    {
+        "block":  2,
+        "task":  "both",
+        "tool":  "zen",
+        "ms":  1456.65,
+        "available_mib":  5598,
+        "commit_free_mib":  4060,
+        "busy_pct":  51.1,
+        "workers_fit":  0
+    },
+    {
+        "block":  2,
+        "task":  "both",
+        "tool":  "native",
+        "ms":  301.16,
+        "available_mib":  5653,
+        "commit_free_mib":  4137,
+        "busy_pct":  52,
+        "workers_fit":  0
+    },
+    {
+        "block":  3,
+        "task":  "status",
+        "tool":  "native",
+        "ms":  262.81,
+        "available_mib":  5850,
+        "commit_free_mib":  4133,
+        "busy_pct":  38.7,
+        "workers_fit":  null
+    },
+    {
+        "block":  3,
+        "task":  "status",
+        "tool":  "zen",
+        "ms":  711.9,
+        "available_mib":  5941,
+        "commit_free_mib":  4861,
+        "busy_pct":  17.7,
+        "workers_fit":  null
+    },
+    {
+        "block":  3,
+        "task":  "doctor",
+        "tool":  "native",
+        "ms":  291.6,
+        "available_mib":  6031,
+        "commit_free_mib":  4970,
+        "busy_pct":  23.9,
+        "workers_fit":  null
+    },
+    {
+        "block":  3,
+        "task":  "doctor",
+        "tool":  "zen",
+        "ms":  678.26,
+        "available_mib":  null,
+        "commit_free_mib":  null,
+        "busy_pct":  null,
+        "workers_fit":  null
+    },
+    {
+        "block":  3,
+        "task":  "check",
+        "tool":  "native",
+        "ms":  267.32,
+        "available_mib":  6263,
+        "commit_free_mib":  5202,
+        "busy_pct":  16,
+        "workers_fit":  0
+    },
+    {
+        "block":  3,
+        "task":  "check",
+        "tool":  "zen",
+        "ms":  627.32,
+        "available_mib":  6245,
+        "commit_free_mib":  5178,
+        "busy_pct":  11.8,
+        "workers_fit":  0
+    },
+    {
+        "block":  3,
+        "task":  "both",
+        "tool":  "native",
+        "ms":  291.03,
+        "available_mib":  6252,
+        "commit_free_mib":  5191,
+        "busy_pct":  13.4,
+        "workers_fit":  0
+    },
+    {
+        "block":  3,
+        "task":  "both",
+        "tool":  "zen",
+        "ms":  1271.39,
+        "available_mib":  6207,
+        "commit_free_mib":  5142,
+        "busy_pct":  37.9,
+        "workers_fit":  0
+    },
+    {
+        "block":  4,
+        "task":  "status",
+        "tool":  "zen",
+        "ms":  760.06,
+        "available_mib":  6180,
+        "commit_free_mib":  5050,
+        "busy_pct":  56.2,
+        "workers_fit":  null
+    },
+    {
+        "block":  4,
+        "task":  "status",
+        "tool":  "native",
+        "ms":  254.69,
+        "available_mib":  6182,
+        "commit_free_mib":  5068,
+        "busy_pct":  28.3,
+        "workers_fit":  null
+    },
+    {
+        "block":  4,
+        "task":  "doctor",
+        "tool":  "zen",
+        "ms":  715.45,
+        "available_mib":  null,
+        "commit_free_mib":  null,
+        "busy_pct":  null,
+        "workers_fit":  null
+    },
+    {
+        "block":  4,
+        "task":  "doctor",
+        "tool":  "native",
+        "ms":  317.38,
+        "available_mib":  6171,
+        "commit_free_mib":  5049,
+        "busy_pct":  16.2,
+        "workers_fit":  null
+    },
+    {
+        "block":  4,
+        "task":  "check",
+        "tool":  "zen",
+        "ms":  613.65,
+        "available_mib":  6224,
+        "commit_free_mib":  5158,
+        "busy_pct":  12.4,
+        "workers_fit":  0
+    },
+    {
+        "block":  4,
+        "task":  "check",
+        "tool":  "native",
+        "ms":  256.28,
+        "available_mib":  6246,
+        "commit_free_mib":  5179,
+        "busy_pct":  18.6,
+        "workers_fit":  0
+    },
+    {
+        "block":  4,
+        "task":  "both",
+        "tool":  "zen",
+        "ms":  1148.92,
+        "available_mib":  6226,
+        "commit_free_mib":  5141,
+        "busy_pct":  7.6,
+        "workers_fit":  0
+    },
+    {
+        "block":  4,
+        "task":  "both",
+        "tool":  "native",
+        "ms":  284.28,
+        "available_mib":  6238,
+        "commit_free_mib":  5165,
+        "busy_pct":  9.7,
+        "workers_fit":  0
+    },
+    {
+        "block":  5,
+        "task":  "status",
+        "tool":  "native",
+        "ms":  272.22,
+        "available_mib":  6241,
+        "commit_free_mib":  5167,
+        "busy_pct":  8.9,
+        "workers_fit":  null
+    },
+    {
+        "block":  5,
+        "task":  "status",
+        "tool":  "zen",
+        "ms":  574.64,
+        "available_mib":  6225,
+        "commit_free_mib":  5151,
+        "busy_pct":  6.7,
+        "workers_fit":  null
+    },
+    {
+        "block":  5,
+        "task":  "doctor",
+        "tool":  "native",
+        "ms":  285.42,
+        "available_mib":  6216,
+        "commit_free_mib":  5139,
+        "busy_pct":  26.8,
+        "workers_fit":  null
+    },
+    {
+        "block":  5,
+        "task":  "doctor",
+        "tool":  "zen",
+        "ms":  575.98,
+        "available_mib":  null,
+        "commit_free_mib":  null,
+        "busy_pct":  null,
+        "workers_fit":  null
+    },
+    {
+        "block":  5,
+        "task":  "check",
+        "tool":  "native",
+        "ms":  262.54,
+        "available_mib":  6184,
+        "commit_free_mib":  5104,
+        "busy_pct":  29.7,
+        "workers_fit":  0
+    },
+    {
+        "block":  5,
+        "task":  "check",
+        "tool":  "zen",
+        "ms":  651.53,
+        "available_mib":  6147,
+        "commit_free_mib":  5070,
+        "busy_pct":  24.0,
+        "workers_fit":  0
+    },
+    {
+        "block":  5,
+        "task":  "both",
+        "tool":  "native",
+        "ms":  285.02,
+        "available_mib":  6163,
+        "commit_free_mib":  5082,
+        "busy_pct":  18.1,
+        "workers_fit":  0
+    },
+    {
+        "block":  5,
+        "task":  "both",
+        "tool":  "zen",
+        "ms":  1224.64,
+        "available_mib":  6148,
+        "commit_free_mib":  5072,
+        "busy_pct":  14.0,
+        "workers_fit":  0
+    },
+    {
+        "block":  6,
+        "task":  "status",
+        "tool":  "zen",
+        "ms":  638.97,
+        "available_mib":  6154,
+        "commit_free_mib":  5087,
+        "busy_pct":  11.3,
+        "workers_fit":  null
+    },
+    {
+        "block":  6,
+        "task":  "status",
+        "tool":  "native",
+        "ms":  263.42,
+        "available_mib":  5986,
+        "commit_free_mib":  4913,
+        "busy_pct":  11.9,
+        "workers_fit":  null
+    },
+    {
+        "block":  6,
+        "task":  "doctor",
+        "tool":  "zen",
+        "ms":  642.49,
+        "available_mib":  null,
+        "commit_free_mib":  null,
+        "busy_pct":  null,
+        "workers_fit":  null
+    },
+    {
+        "block":  6,
+        "task":  "doctor",
+        "tool":  "native",
+        "ms":  279.75,
+        "available_mib":  6255,
+        "commit_free_mib":  5181,
+        "busy_pct":  41.8,
+        "workers_fit":  null
+    },
+    {
+        "block":  6,
+        "task":  "check",
+        "tool":  "zen",
+        "ms":  623.58,
+        "available_mib":  6275,
+        "commit_free_mib":  5206,
+        "busy_pct":  38.6,
+        "workers_fit":  0
+    },
+    {
+        "block":  6,
+        "task":  "check",
+        "tool":  "native",
+        "ms":  252.4,
+        "available_mib":  6297,
+        "commit_free_mib":  5221,
+        "busy_pct":  11.7,
+        "workers_fit":  0
+    },
+    {
+        "block":  6,
+        "task":  "both",
+        "tool":  "zen",
+        "ms":  1250.85,
+        "available_mib":  6279,
+        "commit_free_mib":  5204,
+        "busy_pct":  22.1,
+        "workers_fit":  0
+    },
+    {
+        "block":  6,
+        "task":  "both",
+        "tool":  "native",
+        "ms":  280.16,
+        "available_mib":  6295,
+        "commit_free_mib":  5212,
+        "busy_pct":  27,
+        "workers_fit":  0
+    }
+]

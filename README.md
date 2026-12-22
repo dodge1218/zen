@@ -1,88 +1,105 @@
-# Zen
+![Zen](docs/assets/hero.svg)
 
-**Share a memory allowance across separate terminals, agents and local compute jobs.** Zen checks host headroom and can make new foreground jobs wait. Existing jobs keep their priorities. No daemon, account, telemetry or model call is required.
+# Can your machine take one more agent?
 
-**One launcher?** Use its worker limit. A fixed cap matched Zen's constrained payload peaks and finished faster in our tests.
+Five terminals open, a build in the background, a local model waiting for RAM. **Zen shows what’s using memory, flags Linux jobs worth checking and helps independent agents take turns.** Start with `zen doctor`. It changes nothing.
 
-**Several independent launchers?** Give each the same local Zen queue and allowance. In a [Windows test](docs/RESULTS.md#two-independent-verifiers), Zen deferred the second of two 128 MiB requests under a 192 MiB pool. The identical command ran after the first finished.
+[![tests](https://github.com/dodge1218/zen/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/dodge1218/zen/actions/workflows/tests.yml) [![Release candidate 0.2.0rc1](https://img.shields.io/badge/prerelease-0.2.0rc1-176754)](https://github.com/dodge1218/zen/releases/tag/v0.2.0rc1) [![Windows and Linux](https://img.shields.io/badge/CLI-Windows%20%7C%20Linux-345566)](#what-you-can-see) [![MIT license](https://img.shields.io/badge/license-MIT-495868)](LICENSE)
 
-These are cooperative declarations. Zen does not enforce actual memory use. We measured no general speedup. Compared with a fixed cap, Zen added a median 1.43–1.74 seconds per three-job batch across the three fixtures. Each waiting launcher has a cost.
+[Install Zen](#install-zen) · [Read the numbers](#how-much-work-does-a-check-take) · [Connect your agent](#connect-your-agent)
 
-Local release candidate · Python 3.10+ · [MIT](LICENSE) · [Measurements](docs/RESULTS.md) · [Linux commands](docs/LINUX.md) · [Agent setup](docs/AGENTS.md)
+![Ten-second demo. Zen lists five working sets, a Linux fixture flags two jobs for review, a Windows forecast defers four workers, and two independent jobs share a budget.](docs/assets/zen.gif)
 
-## First minute
+[Still frames and transcript](docs/DIAGNOSTICS.md#demo-transcript) · Windows readings with PIDs hidden, a synthetic Linux review and a recorded coordination example.
 
-From a checkout of this revision, with Python on PATH, use a fresh environment.
+## How much work does a check take?
+
+On a busy 32 GB laptop, **one Zen command returned a worker estimate in 0.63 seconds**. The answer was zero of four. CPU was available, but the memory margin after reserves was too small for even one 2 GiB worker.
+
+| Question | Prepared PowerShell | Zen |
+|---|---:|---:|
+| How much CPU and memory are available? | 0.26 s | 0.68 s |
+| Which five processes use the most memory?¹ | 0.29 s | 0.68 s |
+| How many more workers fit? | 0.26 s | 0.63 s |
+| All three answers | 0.29 s · 1 call | 1.26 s · 2 calls |
+
+¹ Largest visible working sets, which can share pages. Each row is a separate test. Medians of six paired trials on Windows. A prepared script was faster throughout. Zen gives you the checks without writing that script. No human time savings were measured. [Methods, native tools and raw results](docs/DIAGNOSTICS.md)
+
+## Install Zen
+
+Download the [Python wheel](https://github.com/dodge1218/zen/releases/download/v0.2.0rc1/zen_agent-0.2.0rc1-py3-none-any.whl) and [checksums](https://github.com/dodge1218/zen/releases/download/v0.2.0rc1/SHA256SUMS). From the download folder, use Python 3.10 or newer. No account, model, daemon or extra runtime packages required.
+
+**Windows PowerShell**
 
 ```powershell
-# Windows PowerShell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .
-.\.venv\Scripts\zen.exe
-.\.venv\Scripts\zen.exe check --mib 1024 --workers 4
+.\.venv\Scripts\python.exe -m pip install .\zen_agent-0.2.0rc1-py3-none-any.whl
+.\.venv\Scripts\zen.exe doctor
 ```
+
+**Linux**
 
 ```sh
-# Linux
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install .
-zen
-zen check --mib 1024 --workers 4
+python -m pip install ./zen_agent-0.2.0rc1-py3-none-any.whl
+zen doctor
 ```
 
-A Windows check on a busy 32 GB Latitude returned the following. One worker means one estimated idle logical CPU and 1 GiB peak RAM in this example.
+Examples below use `zen` from the active environment. On Windows you can keep using `.\.venv\Scripts\zen.exe`.
+
+## What you can see
+
+**Windows and Linux** · Run `zen` for CPU and memory headroom. Use `zen doctor` to investigate, then check your next batch.
+
+```sh
+zen check --mib 2048 --cores 1 --workers 4
+```
 
 ```text
-WAIT  1/4 workers fit the forecast.
-After reserves: 6359 MiB, 1.058 idle CPU cores.
-Wait and recheck: CPU headroom
+WAIT  0/4 workers fit the forecast.
+After reserves: 1834 MiB, 6.98 idle CPU cores.
+Wait and recheck: memory or pool headroom
 Estimate only. No resources reserved. Use zen queue to coordinate launches.
 ```
 
-This was a short sample. Another run can differ. A fit cannot guarantee completion. Ask for the whole process tree's peak plus margin. For a model, include context and runtime overhead and check VRAM separately.
+This Windows sample shows why a machine can feel fine and still have little room for the next job. Estimate the peak of each **whole process tree**, including model context and runtime overhead. Check GPU memory separately.
 
-## Make independent jobs cooperate
+- **Windows** shows commit margin and the five largest visible working sets by PID. Match IDs in Task Manager. Swap activity is unknown.
+- **Linux** adds process classification, swap traffic, pressure stalls and visible cgroup limits where available. Occupied swap alone can be historical.
+- **WSL** sees the guest. Host capacity and cross-environment coordination are unverified.
 
-Run these with the environment active or use the full executable path. Replace the Python example with a trusted foreground command. Submit one queue invocation per job.
+### Which background jobs deserve a second look?
+
+**Linux only** · `zen clean --json` previews candidates without stopping anything. Look for expired leases and possible temporary workers. Match the PID to its owner, terminal and recent work before drawing conclusions.
+
+In a [five-process fixture](docs/DIAGNOSTICS.md#which-jobs-warrant-review), Zen flagged an expired job **and a productive build**. An idle pool was left alone. A flag is a question about ownership and intent. It cannot tell you that memory is safe to reclaim.
+
+## Share a budget across terminals
+
+**One launcher?** Use its worker limit. **Separate launchers?** A build in one terminal cannot see the next agent’s plan. Use the same local Zen queue and pool for each authorized foreground command.
+
+![Recorded example. With 192 MiB shared, the first 128 MiB job runs, the second defers and its retry runs after release.](docs/assets/coordination.svg)
 
 ```sh
-zen doctor
-zen check --mib 2048 --cores 1 --workers 6 --json
-zen queue --mib 2048 --pool-mib 6144 --class build --wait 120 -- python -c "print('started')"
+zen queue --mib 2048 --pool-mib 6144 --wait 120 -- python -c "print('started')"
 zen stats
 ```
 
-The pool allows at most three such declared jobs together. Host checks may reduce that further. All participants must share one local state directory. Use the same pool on every submission. Default reserves are 4096 MiB and one idle logical CPU. A fixed worker limit is simpler and faster when one launcher owns everything. See the [experiment and counterexamples](docs/RESULTS.md).
+Replace the example with your command. Three 2 GiB declarations fit this 6 GiB pool at most. Zen also leaves 4096 MiB and one idle logical CPU by default. All participants must use the same host, user, PID namespace and local state.
 
-```mermaid
-flowchart TD
-  A[Host counters] --> B[Pressure sample]
-  B --> C[Read-only check]
-  B --> D[Queue request]
-  E[Local SQLite reservations] <--> D
-  D -->|insufficient headroom| F[Wait or timeout]
-  F -->|retry| B
-  D -->|admitted| G[Your foreground command]
-  G --> H[Local receipt and release]
-```
+**Cooperative only.** The pool tracks requests. It cannot cap actual memory use or protect against an unrelated launch. Receipts sample the root process, so detached or child work can be missed. An interrupted launch handoff may require [manual recovery](docs/OPERATIONS.md#admission-and-recovery).
 
-| Capability | Linux | Native Windows | WSL |
-|---|---|---|---|
-| Default summary, check, queue, stats, read-only MCP | Yes | Yes | Guest only, unverified |
-| Diagnostic details | procfs, PSI where exposed, visible cgroup v2 limits | Commit margin and largest visible working sets | Host pressure can be hidden |
-| Existing leases, cleanup, Docker, budgets, history, runtime audit | Linux only, backend dependent | Unavailable | Depends on guest and services, unverified |
+## Connect your agent
 
-`zen` reads counters only. `zen doctor` adds local detail. For automation use `zen status --json` or `zen check --json --mib N`. Exit 75 means defer a requested batch or queue timeout. Exit 2 indicates invalid input or unavailable state. A queued child can return its own exit code. Use receipts to distinguish these cases.
+For Claude Code, Codex, OpenClaw or another local runner, use the [short instruction](docs/AGENT-INSTRUCTION.md), [skill](skills/zen/SKILL.md) or [read-only MCP tools](docs/AGENTS.md). No TaskRail dependency.
 
-## Before relying on Zen
+> Run `zen status --json` and `zen check --mib M --workers N --json` before substantial local work. Substitute a defensible peak per worker and the requested count. Tell me how many fit and what is uncertain. Defer excess work. Leave existing jobs, services and swap alone.
 
-Receipts measure the root process and may miss the worker tree. Check GPU memory separately. An interrupted launch handoff can require [manual recovery](docs/OPERATIONS.md#admission-and-recovery). Live Linux systemd limits, Docker operations and swap cycling remain unverified. See [safety boundaries](docs/SAFETY.md) before using Linux management commands.
+## Evidence and limits
 
-## Give this prompt to your agent
+Across [45 timed trials](docs/RESULTS.md), Zen finished slower in every paired comparison. A fixed concurrency cap matched the constrained payload peaks. Zen added a median **1.43–1.74 seconds per three-job batch** versus that cap, depending on workload. A separate Windows probe measured 25.3 MiB median peak per queue wrapper. No general speedup, reclaimed RAM or fewer failures were demonstrated.
 
-For a standing instruction use the [short agent snippet](docs/AGENT-INSTRUCTION.md).
+Live Docker operations, systemd limits and swap cycling remain unverified. Review the [Linux safety boundaries](docs/SAFETY.md) before changing resources.
 
-> Read the Zen README and docs/AGENTS.md in this checkout. Use a dedicated virtual environment. Run zen status --json and check the proposed workers using their peak memory and CPU estimates. Report unknowns and how many fit. Reserve only for foreground commands I've authorized. Leave existing processes, services, swap and client configuration alone.
-
-Read the [operator guide](docs/OPERATIONS.md) before changing resources. It covers limits, privacy, upgrade and removal. See [prior art](docs/LANDSCAPE.md), [changes](CHANGELOG.md), [release evidence](docs/RELEASE.md) and [contributing](CONTRIBUTING.md).
+[Release and CI evidence](docs/RELEASE.md) · [Linux commands](docs/LINUX.md) · [Safety](docs/SAFETY.md) · [Operation and removal](docs/OPERATIONS.md) · [JSON](docs/JSON_SCHEMA.md) · [Alternatives](docs/LANDSCAPE.md) · [Contribute](CONTRIBUTING.md) · [MIT](LICENSE)

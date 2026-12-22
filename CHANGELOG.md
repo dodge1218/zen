@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0rc1 · local candidate
+## [0.2.0rc1](https://github.com/dodge1218/zen/releases/tag/v0.2.0rc1) · prerelease
 
 * Add Windows and Linux host sampling, JSON status, check, cooperative queue, receipts and read-only MCP tools. Bare zen shows a summary.
 * Preserve the Linux runtime-audit and smoke branch. Remove occupied swap alone from pressure gating. Legacy swap percentage fields remain readable but do not trigger refusal. Linux legacy run still evaluates configured load averages and now checks sampled memory activity.

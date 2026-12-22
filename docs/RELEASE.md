@@ -1,6 +1,6 @@
 # Zen 0.2.0rc1 release notes
 
-Local candidate for testing. [Proposed GitHub prerelease text](GITHUB-RELEASE.md) and [independent launcher check](RESULTS.md#two-independent-verifiers). No published version or hosted CI pass is implied. The [changelog](../CHANGELOG.md) lists compatibility changes and the [operator guide](OPERATIONS.md) covers upgrade, removal and recovery.
+[Published prerelease v0.2.0rc1](https://github.com/dodge1218/zen/releases/tag/v0.2.0rc1) at 0791453. [All six hosted jobs passed](https://github.com/dodge1218/zen/actions/runs/50941240159) on Ubuntu and Windows with Python 3.10, 3.13 and 3.14. See the [release text](GITHUB-RELEASE.md), [independent launcher check](RESULTS.md#two-independent-verifiers) and [subsequent diagnostic comparison](DIAGNOSTICS.md). The latter and the presentation assets are in the current checkout, outside the original release archives. The [changelog](../CHANGELOG.md) lists compatibility changes and the [operator guide](OPERATIONS.md) covers upgrade, removal and recovery.
 
 ## What changed
 
@@ -25,10 +25,10 @@ The public TaskRail reference was cc4d202. The local development checkout at 238
 
 The [results](RESULTS.md) include eager and bounded controls and the slower results. The independent reviewer reproduced acceptance of impossible timing data, malformed reservation arithmetic and cleanup status mismatches. The corrected replay validates order, durations and windows even under optimized Python. Ticket validation, pool refusal, shared Docker label checks, nonzero failure status, swap device checks and explicit unverified backend limits were rechecked independently. Remaining uncertainty includes manual recovery of interrupted launches, operating-system limits, sampled root attribution and comparable work under real contention.
 
-Run the commands in [contributing](../CONTRIBUTING.md). Review all Windows and Linux release artifacts together. Before calling this stable, run hosted CI, test WSL alongside the Windows host, exercise Docker and delegated limits on disposable Linux infrastructure, and obtain long-duration workload results on independent hardware. Treat those as future qualification, not evidence in this release. Publication requires maintainer approval.
+Run the commands in [contributing](../CONTRIBUTING.md). Review all Windows and Linux release artifacts together. Before calling this stable, test WSL alongside the Windows host, exercise Docker and delegated limits on disposable Linux infrastructure, and obtain long-duration workload results on independent hardware. Treat those as future qualification, not evidence in this release.
 
 ## Local validation on December 21, 2026
 
 * Clean Windows checkout, Python 3.13.15. 26 portable tests passed and three Linux modules were skipped. The separate optimized-mode replay test passed. Wheel and sdist built. Fresh wheel installation, version, status, check, read-only MCP handshake and tool call, child exit 7 and receipt, uninstall and upgrade from main 0.1.0 were exercised outside the source directory.
 * Linux compatibility was exercised under a disposable single-CPU, 256 MiB v86 Alpine x86 guest with Python 3.12.16. Initial bring-up hit an emulator time limit and init-session fixture problems. A checkpoint ran 70 tests successfully after creating a normal process session and raising the audit harness timeout from 15 to 60 seconds. With the reviewed code at da407ae, 80 of 81 tests passed together. The runtime-audit record subprocess in test_report_correlates_denials_and_reports_input_quality timed out at 60 seconds. All four audit tests passed in a separate rerun with the same timeout. Keep this as a timing caveat. Guest timings have no performance interpretation. The subsequent edits were documentation and trailing blank lines only.
-* No WSL, native Linux hardware, production Docker or systemd invocation, live swap cycle, hosted workflow or signed-in agent client was used for acceptance.
+* Hosted validation followed this local run. WSL, dedicated Linux hardware, live Docker, systemd limits, swap cycling and signed-in agent clients remain unverified.

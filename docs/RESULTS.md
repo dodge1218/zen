@@ -1,5 +1,7 @@
 # Three jobs on a busy laptop
 
+For diagnostic time, command counts and the five-process Linux policy fixture, see the [operator comparison](DIAGNOSTICS.md).
+
 The queue kept concurrent declared payload within 64 MiB. A fixed fanout achieved the same constrained peaks with less overhead. Use a fixed cap if a single launcher knows the job sizes. Use Zen when different launchers need to share the same allowance or react to host conditions.
 
 The [plan](../bench/PLAN.md) was frozen at 105e034 before measurement. [Raw trials](../bench/windows.json) came from a native Windows Dell Latitude 5450, 32 GB installed, 14 logical processors, CPython 3.13.15. Other work continued. These are repeated blocks on one laptop. Resource conditions were comparable by design but not identical. Available RAM at arm start ranged from 9,157 to 12,348 MiB. No attempt was made to force paging.
