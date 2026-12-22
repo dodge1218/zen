@@ -2,7 +2,7 @@
 
 ## Reading the sample
 
-For development builds, see [agent trees, known-good snapshots and Windows review](AGENT-DIAGNOSTICS.md). Run `zen history --baseline` when the machine feels responsive. `zen doctor` compares against that reference without writing a sample.
+For RC2, see [agent trees, known-good snapshots and Windows review](AGENT-DIAGNOSTICS.md). Run `zen history --baseline` when the machine feels responsive. `zen doctor` compares against that reference without writing a sample.
 
 Each summary uses roughly a quarter second of host CPU counters. Linux uses MemAvailable so normal file caching alone need not trigger a warning. It also reads swap page movements, task creation including threads and available 10-second PSI averages. The estimate takes the minimum of visible ancestor cgroup v2 memory margins and host availability. Quotas and affinity can reduce effective logical CPU count. Aggregate busy percentage cannot establish that the CPUs a particular process can use are idle. Hidden limits, reservations by other users and host load behind WSL may invalidate the forecast.
 

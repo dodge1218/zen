@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased · 0.2.0rc2.dev0
+## [0.2.0rc2](https://github.com/dodge1218/zen/releases/tag/v0.2.0rc2) · prerelease
 
 * Compare agent and runtime groups with an explicit baseline using `zen history --baseline` and `zen doctor`. Windows can review previously observed helpers without cleanup authority.
 * Preserve root counters and add sampled descendant memory and CPU to queue receipts. Historical estimates take the larger observed peak.
-* Add an optional CLI example for TaskRail allowance checks and correlated receipts. No runtime dependency.
+* Add an optional CLI example for TaskRail allowance checks and correlated receipts. No runtime dependency. Restrict companion lookup to absolute PATH entries to avoid implicit Windows workspace lookup.
+* Publish the [v1 JSON contract](docs/TASKRAIL-V1.md) and captured responses.
+* In a [recorded Windows verification](docs/DIAGNOSTICS.md#follow-the-helpers), the launcher peaked at 4.56 MiB of working set versus 80.90 MiB sampled across private tree working sets. Accounting differs. Five paired checks added a median 62 ms. The Windows policy flagged one legitimate server and missed one abandoned helper.
 * Extend the existing read-only MCP status tool with opt-in diagnostics. See [measurements and limits](docs/AGENT-DIAGNOSTICS.md).
 
 ## [0.2.0rc1](https://github.com/dodge1218/zen/releases/tag/v0.2.0rc1) · prerelease

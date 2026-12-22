@@ -1,6 +1,16 @@
-# Zen 0.2.0rc1 release notes
+# Zen 0.2.0rc2 release notes
 
-[Published prerelease v0.2.0rc1](https://github.com/dodge1218/zen/releases/tag/v0.2.0rc1) at 0791453. [All six hosted jobs passed](https://github.com/dodge1218/zen/actions/runs/50941240159) on Ubuntu and Windows with Python 3.10, 3.13 and 3.14. See the [release text](GITHUB-RELEASE.md), [independent launcher check](RESULTS.md#two-independent-verifiers) and [subsequent diagnostic comparison](DIAGNOSTICS.md). The latter and the presentation assets are in the current checkout, outside the original release archives. The [changelog](../CHANGELOG.md) lists compatibility changes and the [operator guide](OPERATIONS.md) covers upgrade, removal and recovery.
+[Prerelease and downloads](https://github.com/dodge1218/zen/releases/tag/v0.2.0rc2) · [Release summary](GITHUB-RELEASE.md) · [Hosted tests](https://github.com/dodge1218/zen/actions/workflows/tests.yml) · [v1 contract](TASKRAIL-V1.md)
+
+RC2 adds sampled trees alongside existing queue counters, explicit historical comparison and opt-in MCP diagnostics. The [demonstration](DIAGNOSTICS.md#follow-the-helpers) explains the 4.56 MiB launcher and 80.90 MiB sampled tree observation. Review the [coverage, overhead and false leads](AGENT-DIAGNOSTICS.md) before sizing jobs. The separate TaskRail example now ignores relative and empty search paths. Neither package requires automatic discovery.
+
+Upgrade by installing the RC2 wheel in an isolated Python 3.10+ environment. Keep the same user and state directory for queue coordination. Older receipts may lack tree fields. Avoid changing installations beneath active launchers. See [operations and recovery](OPERATIONS.md).
+
+Local release checks passed on native Windows (47 tests, 3 skipped) and an isolated Alpine Linux guest (99 tests, 1 skipped). The guest exercised a live baseline and measured PSS for all three fixture processes. Platform skips and emulation limit coverage. The hosted matrix covers Ubuntu and Windows with Python 3.10, 3.13 and 3.14.
+
+# Archive · Zen 0.2.0rc1
+
+[Published prerelease v0.2.0rc1](https://github.com/dodge1218/zen/releases/tag/v0.2.0rc1) at 0791453. [All six hosted jobs passed](https://github.com/dodge1218/zen/actions/runs/50941240159) on Ubuntu and Windows with Python 3.10, 3.13 and 3.14. See the [release text](https://github.com/dodge1218/zen/releases/tag/v0.2.0rc1), [independent launcher check](RESULTS.md#two-independent-verifiers) and [subsequent diagnostic comparison](DIAGNOSTICS.md). The latter and the presentation assets are in the current checkout, outside the original release archives. The [changelog](../CHANGELOG.md) lists compatibility changes and the [operator guide](OPERATIONS.md) covers upgrade, removal and recovery.
 
 ## What changed
 

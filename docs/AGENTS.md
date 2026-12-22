@@ -21,7 +21,7 @@ For MCP clients register a local stdio server called zen, command set to the abs
 }
 ```
 
-The newline JSON-RPC implementation negotiates 2025-06-18, 2025-03-26 or 2024-11-05. Initialize and send notifications/initialized, then list tools. The complete registry is zen.mcp.TOOLS. zen_status defaults to the brief host sample. In the development build, pass `{"diagnostics":true}` for the same PID-free groups, baseline deltas and recommendations as `zen doctor --json`. This reveals recognizable runtime categories and local resource use to the client. Keep it opt-in. Only the CLI records history. zen_check takes mib and optional workers, cores, reserve_mib, reserve_cores, pool_mib. Neither tool exposes commands, receipts, process identity, writes, launch or cleanup. Test on the real client before relying on the integration. Protocol tests do not attest to live client support.
+The newline JSON-RPC implementation negotiates 2025-06-18, 2025-03-26 or 2024-11-05. Initialize and send notifications/initialized, then list tools. The complete registry is zen.mcp.TOOLS. zen_status defaults to the brief host sample. In RC2, pass `{"diagnostics":true}` for the same PID-free groups, baseline deltas and recommendations as `zen doctor --json`. This reveals recognizable runtime categories and local resource use to the client. Keep it opt-in. Only the CLI records history. zen_check takes mib and optional workers, cores, reserve_mib, reserve_cores, pool_mib. Neither tool exposes commands, receipts, process identity, writes, launch or cleanup. Test on the real client before relying on the integration. Protocol tests do not attest to live client support.
 
 ## Alongside TaskRail
 

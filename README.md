@@ -2,19 +2,21 @@
 
 # Can your machine take one more agent?
 
-Five terminals open, a build in the background, a local model waiting for RAM. **Zen shows what’s using memory, flags Linux jobs worth checking and helps independent agents take turns.** Start with `zen doctor`. It changes nothing.
+Five terminals open, a build in the background, a local model waiting for RAM. **Zen shows what’s using memory, highlights helpers worth investigating and helps independent agents take turns.** Start with `zen doctor`. It changes nothing.
 
-[![tests](https://github.com/dodge1218/zen/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/dodge1218/zen/actions/workflows/tests.yml) [![Release candidate 0.2.0rc1](https://img.shields.io/badge/prerelease-0.2.0rc1-176754)](https://github.com/dodge1218/zen/releases/tag/v0.2.0rc1) [![Windows and Linux](https://img.shields.io/badge/CLI-Windows%20%7C%20Linux-345566)](#what-you-can-see) [![MIT license](https://img.shields.io/badge/license-MIT-495868)](LICENSE)
+[![tests](https://github.com/dodge1218/zen/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/dodge1218/zen/actions/workflows/tests.yml) [![Release candidate 0.2.0rc2](https://img.shields.io/badge/prerelease-0.2.0rc2-176754)](https://github.com/dodge1218/zen/releases/tag/v0.2.0rc2) [![Windows and Linux](https://img.shields.io/badge/CLI-Windows%20%7C%20Linux-345566)](#what-you-can-see) [![MIT license](https://img.shields.io/badge/license-MIT-495868)](LICENSE)
 
 [Install Zen](#install-zen) · [Read the numbers](#how-much-work-does-a-check-take) · [Connect your agent](#connect-your-agent)
 
+**See beyond the launcher.** In a [recorded Windows TaskRail check](docs/DIAGNOSTICS.md#follow-the-helpers), the launcher peaked at **4.56 MiB** of working set. Zen sampled **80.90 MiB** of private working sets across its tree. The measures differ and sampling can miss work. Neither number tells you how much RAM you could reclaim.
+
 ![Ten-second demo. Zen lists five working sets, a Linux fixture flags two jobs for review, a Windows forecast defers four workers, and two independent jobs share a budget.](docs/assets/zen.gif)
 
-[Still frames and transcript](docs/DIAGNOSTICS.md#demo-transcript) · Windows readings with PIDs hidden, a synthetic Linux review and a recorded coordination example.
+[RC1 demo and transcript](docs/DIAGNOSTICS.md#demo-transcript) · Windows readings with PIDs hidden, a synthetic Linux review and a recorded coordination example.
 
 ## How much work does a check take?
 
-On a busy 32 GB laptop, **one Zen command returned a worker estimate in 0.63 seconds**. The answer was zero of four. CPU was available, but the memory margin after reserves was too small for even one 2 GiB worker.
+With RC1 on a busy 32 GB laptop, **one Zen command returned a worker estimate in 0.63 seconds**. The answer was zero of four. CPU was available, but the memory margin after reserves was too small for even one 2 GiB worker.
 
 | Question | Prepared PowerShell | Zen |
 |---|---:|---:|
@@ -27,17 +29,13 @@ On a busy 32 GB laptop, **one Zen command returned a worker estimate in 0.63 sec
 
 ## Install Zen
 
-**Development checkout** · For the new diagnostics, run `python -m zen doctor` from the repository with Python 3.10+ on Windows or Linux. No install needed. Use `python -m zen` in place of `zen` below, or run `python -m pip install .` inside a virtual environment for the CLI and MCP entry points.
-
-**Published 0.2.0rc1** · The existing release predates tree accounting, Windows helper review and the baseline comparison.
-
-Download the [Python wheel](https://github.com/dodge1218/zen/releases/download/v0.2.0rc1/zen_agent-0.2.0rc1-py3-none-any.whl) and [checksums](https://github.com/dodge1218/zen/releases/download/v0.2.0rc1/SHA256SUMS). From the download folder, use Python 3.10 or newer. No account, model, daemon or extra runtime packages required.
+Download the [Python wheel](https://github.com/dodge1218/zen/releases/download/v0.2.0rc2/zen_agent-0.2.0rc2-py3-none-any.whl) and [checksums](https://github.com/dodge1218/zen/releases/download/v0.2.0rc2/SHA256SUMS). Verify the wheel against SHA256SUMS with `Get-FileHash` or `sha256sum` before installing. From the download folder, use Python 3.10 or newer. No account, model, daemon or extra runtime packages required.
 
 **Windows PowerShell**
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .\zen_agent-0.2.0rc1-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install --no-index .\zen_agent-0.2.0rc2-py3-none-any.whl
 .\.venv\Scripts\zen.exe doctor
 ```
 
@@ -46,7 +44,7 @@ python -m venv .venv
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install ./zen_agent-0.2.0rc1-py3-none-any.whl
+python -m pip install --no-index ./zen_agent-0.2.0rc2-py3-none-any.whl
 zen doctor
 ```
 
@@ -75,13 +73,13 @@ This Windows sample shows why a machine can feel fine and still have little room
 
 ### What changed since the machine felt fast?
 
-In the development version, run `zen history --baseline` once when things feel responsive. Later, run `zen doctor`. It compares available RAM, usable headroom, CPU load and visible workload groups. The local view shows how much memory sits in descendants of a small launcher. Only explicit history commands save a snapshot.
+Run `zen history --baseline` once when things feel responsive. Later, run `zen doctor`. It compares available RAM, usable headroom, CPU load and visible workload groups. The local view shows how much memory sits in descendants of a small launcher. Only explicit history commands save a snapshot.
 
 In [five controlled Windows trials](docs/AGENT-DIAGNOSTICS.md), two helpers allocated 64 MiB together. The launcher alone showed **0 MiB change**. The tree showed **64.01 MiB**. The richer JSON diagnostic added a median 62 ms per paired check.
 
 ### Which background jobs deserve a second look?
 
-**Windows development version** · Run `zen history --record` while agents have helpers. Later, `zen doctor` can point out previously observed helpers whose parent is missing. Confirm the PID, owner and purpose in Task Manager and the original terminal. A detached server can look identical. No Windows cleanup runs.
+**Windows** · Run `zen history --record` while agents have helpers. Later, `zen doctor` can point out previously observed helpers whose parent is missing. Confirm the PID, owner and purpose in Task Manager and the original terminal. A detached server can look identical. In 12 controlled cases Zen flagged one of two abandoned helpers and one of ten legitimate controls. No Windows cleanup runs.
 
 **Linux only** · `zen clean --json` previews candidates without stopping anything. Look for expired leases and possible temporary workers. Match the PID to its owner, terminal and recent work before drawing conclusions.
 
@@ -100,11 +98,11 @@ zen stats
 
 Replace the example with your command. Three 2 GiB declarations fit this 6 GiB pool at most. Zen also leaves 4096 MiB and one idle logical CPU by default. All participants must use the same host, user, PID namespace and local state.
 
-**Cooperative only.** The pool tracks requests. It cannot cap actual memory use or protect against an unrelated launch. The development version samples visible descendants as well as the root. Detached and short-lived work can be missed. An interrupted launch handoff may require [manual recovery](docs/OPERATIONS.md#admission-and-recovery).
+**Cooperative only.** The pool tracks requests. It cannot cap actual memory use or protect against an unrelated launch. Zen samples visible descendants as well as the root. Detached and short-lived work can be missed. An interrupted launch handoff may require [manual recovery](docs/OPERATIONS.md#admission-and-recovery).
 
 ## Connect your agent
 
-For Claude Code, Codex, OpenClaw or another local runner, use the [short instruction](docs/AGENT-INSTRUCTION.md), [skill](skills/zen/SKILL.md) or [read-only MCP tools](docs/AGENTS.md). The [optional TaskRail example](docs/TASKRAIL.md) combines a caller-supplied economic allowance with Zen's hardware forecast. Both CLIs remain independent.
+For Claude Code, Codex, OpenClaw or another local runner, use the [short instruction](docs/AGENT-INSTRUCTION.md), [skill](skills/zen/SKILL.md) or [read-only MCP tools](docs/AGENTS.md). The [optional TaskRail example](docs/TASKRAIL.md) combines a caller-supplied economic allowance with Zen's hardware forecast. Both CLIs remain independent. See the [pinned v1 JSON interface and example responses](docs/TASKRAIL-V1.md). Automatic discovery by TaskRail has not been demonstrated.
 
 > Run `zen status --json` and `zen check --mib M --workers N --json` before substantial local work. Substitute a defensible peak per worker and the requested count. Tell me how many fit and what is uncertain. Defer excess work. Leave existing jobs, services and swap alone.
 

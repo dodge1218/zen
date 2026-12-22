@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/dodge1218/zen/v0.2.0rc2/docs/zen-v1.schema.json",
+  "title": "Zen v1 hardware forecast (see $defs for other outputs)",
+  "$ref": "#/$defs/check",
+  "$defs": {
+    "sample": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "platform",
+        "cores",
+        "cpu_busy_pct",
+        "interval_s",
+        "swap_pages_s",
+        "total_mib",
+        "available_mib",
+        "usable_mib"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "const": 1
+        },
+        "platform": {
+          "enum": [
+            "linux",
+            "win32"
+          ]
+        },
+        "cores": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "cpu_busy_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "interval_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "swap_pages_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "total_mib": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "available_mib": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "usable_mib": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "decision",
+        "advisory",
+        "workers_fit",
+        "requested",
+        "estimate_mib",
+        "historical_samples",
+        "free_mib",
+        "free_cores",
+        "reserved_mib",
+        "reserved_cores",
+        "warnings",
+        "reasons",
+        "sample"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "const": 1
+        },
+        "decision": {
+          "enum": [
+            "fit",
+            "wait"
+          ]
+        },
+        "advisory": {
+          "const": true
+        },
+        "workers_fit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "requested": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "estimate_mib": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "historical_samples": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "free_mib": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "free_cores": {
+          "type": "number",
+          "minimum": 0
+        },
+        "reserved_mib": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reserved_cores": {
+          "type": "number",
+          "minimum": 0
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sample": {
+          "$ref": "#/$defs/sample"
+        }
+      }
+    },
+    "status": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/sample"
+        },
+        {
+          "type": "object",
+          "required": [
+            "warnings"
+          ],
+          "properties": {
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "doctor": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/status"
+        },
+        {
+          "type": "object",
+          "required": [
+            "inventory_available",
+            "recommendations"
+          ],
+          "properties": {
+            "inventory_available": {
+              "type": "boolean"
+            },
+            "recommendations": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "receipt": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "workload",
+        "requested",
+        "enforced",
+        "status",
+        "exit_code",
+        "wait_s",
+        "elapsed_s",
+        "finished"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "const": 1
+        },
+        "workload": {
+          "type": "string"
+        },
+        "requested": {
+          "type": "object"
+        },
+        "enforced": {
+          "const": false
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "failed",
+            "signal",
+            "cancelled",
+            "timeout",
+            "interrupted",
+            "launch_failed"
+          ]
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "wait_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "elapsed_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "finished": {
+          "type": "number"
+        },
+        "tree_metric": {
+          "enum": [
+            "pss",
+            "private_working_set",
+            null
+          ]
+        },
+        "peak_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "tree_peak_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cpu_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "tree_cpu_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "stats": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/receipt"
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 [project]
 name = "zen-agent"
-version = "0.2.0rc2.dev0"
+version = "0.2.0rc2"
 description = "Local workload admission and pressure diagnostics for Linux and Windows."
 readme = "README.md"
 license = "MIT"

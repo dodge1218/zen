@@ -1,21 +1,26 @@
-# Zen 0.2.0rc1 — Coordinate independent jobs on one computer
+## See what an agent leaves running
 
-**Prerelease for testing on Windows and Linux.** When a build, an inference process and an agent start from different terminals, each launcher has only part of the picture. Zen lets them share a declared memory allowance. If one launcher controls the batch, start with its built-in concurrency limit.
+A small launcher can hide a much larger workload. On a [recorded Windows TaskRail verification](https://github.com/dodge1218/zen/blob/v0.2.0rc2/docs/DIAGNOSTICS.md#follow-the-helpers) the launcher peaked at **4.56 MiB** of working set. The largest of five sampled private working-set totals across the tree was **80.90 MiB**. These measures differ. One memory scan and all four CPU intervals were partial. Neither figure predicts reclaimable memory.
 
-Download the wheel and SHA256SUMS from the release assets and verify the checksum. In a fresh Python 3.10+ virtual environment, run
+* Save `zen history --baseline` when the computer feels responsive. Later run `zen doctor` for changes in headroom and visible agent groups. Windows can flag previously observed helpers for investigation. It never cleans them up.
+* `zen stats --json` retains root counters and adds sampled tree readings. Windows uses private working sets, Linux uses proportional set size. Short-lived and detached helpers can escape observation.
+* `zen-mcp` supports read-only diagnostics through `zen_status` with `{"diagnostics":true}`. The [TaskRail handoff](https://github.com/dodge1218/zen/blob/v0.2.0rc2/docs/TASKRAIL-V1.md) includes the [v1 JSON Schema](https://raw.githubusercontent.com/dodge1218/zen/v0.2.0rc2/docs/zen-v1.schema.json) and [verified example responses](https://raw.githubusercontent.com/dodge1218/zen/v0.2.0rc2/docs/zen-v1.examples.json). The optional adapter ignores relative PATH entries. Production TaskRail discovery remains unverified.
+
+## Install
+
+Download the wheel and SHA256SUMS below. Verify the SHA-256 digest with `Get-FileHash` or `sha256sum`. In an activated Python 3.10+ virtual environment on Windows or Linux run
 
 ```sh
-python -m pip install ./zen_agent-0.2.0rc1-py3-none-any.whl
-zen
-zen check --mib 2048 --workers 4
+python -m pip install --no-index --no-deps ./zen_agent-0.2.0rc2-py3-none-any.whl
+zen --version
+zen doctor
+zen check --mib 256 --cores 0.1 --pool-mib 512 --workers 6 --json
 ```
 
-Check is read-only. To wait and reserve, submit each authorized foreground command separately through `zen queue`. All submitters need the same local state and allowance. Optional read-only MCP tools expose status and forecasts. No account or model call is required.
+Expect version `0.2.0rc2`. The example pool permits at most two workers. Exit 75 means the six-worker request should wait. No job starts. The source distribution includes the optional TaskRail example. No account or extra runtime package is required for Zen.
 
-**What we observed.** On Windows, a second independent verifier requesting 128 MiB could not start alongside another 128 MiB reservation under a 192 MiB pool. The same command passed after release. This tests declared allocations. It does not establish lower machine memory use, fewer failures or cost savings.
+## Evidence and limits
 
-Across 45 earlier synthetic trials, Zen was slower in every pair. A fixed worker cap matched the constrained payload peaks. Zen added a median 1.43–1.74 seconds per three-job batch versus that cap, depending on workload. Five separate probes measured a median 25.3 MiB peak working set per queue wrapper.
+[Five Windows trials](https://github.com/dodge1218/zen/blob/v0.2.0rc2/docs/AGENT-DIAGNOSTICS.md) measured 64.01 MiB of tree growth for a 64 MiB helper payload and zero change in the root. Five paired JSON diagnostics added a median 62 ms wall time and 1.55 MiB peak working set. In 12 selected review cases Zen flagged one of two abandoned helpers and one of ten legitimate controls. Verify ownership and intent yourself.
 
-**Limits and upgrade notes.** Reservations are cooperative. Receipts sample the root process and can miss descendant work. Detached children may outlive reservations. A crash during launch handoff can block new admissions until an operator verifies the jobs and recovers the queue. WSL, real systemd limits, Docker operations and swap cycling remain unverified. Linux users should drain existing jobs and back up state before upgrading. Older leases without verified boot identity become review-only. Cleanup can lose work.
-
-See README.md, docs/OPERATIONS.md, docs/RESULTS.md and docs/RELEASE.md in the source archive for usage, evidence, the Linux emulator timeout and recovery details.
+Admission is cooperative. The pool tracks declared requests. Actual usage can exceed the allowance. A crash during launch may require [manual recovery](https://github.com/dodge1218/zen/blob/v0.2.0rc2/docs/OPERATIONS.md#admission-and-recovery). [Earlier timing trials](https://github.com/dodge1218/zen/blob/v0.2.0rc2/docs/RESULTS.md) found overhead in every paired comparison. No general speedup or savings have been demonstrated. WSL, live Docker management, systemd limits and swap cycling remain unverified.

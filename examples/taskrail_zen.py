@@ -5,7 +5,7 @@ import json
 import math
 from pathlib import Path
 import re
-import shutil
+import os
 import subprocess
 import sys
 import time
@@ -32,9 +32,14 @@ def label(value):
 
 
 def tool(name):
-    path = shutil.which(name)
-    require(path, f"{name} unavailable")
-    return str(Path(path).resolve())
+    # Older Windows which() implicitly searches the workspace before PATH.
+    # A missing companion must defer, never execute a workspace namesake.
+    filename = name + ".exe" if os.name == "nt" else name
+    for directory in os.environ.get("PATH", "").split(os.pathsep):
+        candidate = Path(directory) / filename
+        if candidate.is_absolute() and candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate.resolve())
+    raise Unavailable(f"{name} unavailable")
 
 
 def query(name, *args):

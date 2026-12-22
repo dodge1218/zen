@@ -2,6 +2,7 @@
 from contextlib import redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -30,6 +31,22 @@ def host(fit=4):
 
 
 class Bridge(unittest.TestCase):
+    def test_companion_requires_explicit_absolute_path_entry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp).resolve()
+            candidate = directory / ("zen.exe" if os.name == "nt" else "zen")
+            candidate.touch(mode=0o700)
+            old = os.getcwd()
+            try:
+                os.chdir(directory)
+                with patch.dict(os.environ, PATH=os.pathsep.join([".", "", "bin"])):
+                    with self.assertRaises(link.Unavailable):
+                        link.tool("zen")
+                with patch.dict(os.environ, PATH=str(directory)):
+                    self.assertEqual(Path(link.tool("zen")), candidate)
+            finally:
+                os.chdir(old)
+
     def test_minimum_and_explicit_zero_cost(self):
         for data, fit, expected in [
             (grant(), 4, 3), (grant(), 2, 2), (grant(remaining_tokens=199), 5, 0),

@@ -1,4 +1,30 @@
-# How long does it take to decide?
+# See Zen in action
+
+## Follow the helpers
+
+A Windows TaskRail verification started behind a small launcher. Replay the [recorded development run](../bench/agent-bridge.json) from the source root without starting a worker. The following reads the saved receipt only.
+
+```console
+$ python -c "import json; r=json.load(open('bench/agent-bridge.json'))['verification']; print(r['status'], r['elapsed_s'], r['root_peak_bytes'], r['tree_peak_bytes'])"
+completed 4.4033 4784128 84828160
+```
+
+| Same foreground job | Measurement | Observation |
+|---|---|---:|
+| Launcher | Windows working-set high-water mark | **4.56 MiB** |
+| Visible tree including launcher | Largest sum of private working sets in five scans | **80.90 MiB** |
+
+One scan and all four CPU intervals were partial. Do not subtract the two memory readings or treat either as reclaimable. For a same-basis comparison, [five Windows fixtures](AGENT-DIAGNOSTICS.md) measured 0 MiB change at the launcher and 64.01 MiB in its tree after helpers touched 64 MiB.
+
+For your own comparison save `zen history --baseline` when the desktop feels responsive. Later run `zen doctor` and compare groups. To try the read-only forecast, use the installed RC2 CLI.
+
+```sh
+zen check --mib 256 --cores 0.1 --pool-mib 512 --workers 6 --json
+```
+
+The [recorded RC2 response](zen-v1.examples.json) returned `wait` with two workers fitting and exit 75. No workers started. Your host may have less room. The [earlier animation](assets/zen.gif) and comparison below use RC1.
+
+## How long does it take to decide?
 
 A prepared PowerShell helper answered the same core questions faster on this laptop. Zen's practical advantage is a ready-made command, a result an agent can read and optional coordination with other terminals. We did not observe people using either workflow.
 

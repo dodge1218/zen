@@ -1,12 +1,14 @@
 # Portable output contracts
 
+See the [stable v1 CLI contract](TASKRAIL-V1.md), [JSON Schema](zen-v1.schema.json) and [captured responses](zen-v1.examples.json) for integration.
+
 Summary and check JSON objects have schema_version 1. Summary includes platform, interval_s, available_mib, total_mib, usable_mib, cores, cpu_busy_pct, swap_pages_s and warnings. Unknown swap activity is null. Platform counters are optional. See [interpretation](OPERATIONS.md).
 
 Check includes sample, advisory, decision (fit or wait), workers_fit, requested, estimate_mib, historical_samples, free_mib, free_cores, reserved_mib, reserved_cores, reasons and warnings. The estimate never creates a reservation. Warnings can coexist with a fit.
 
 Stats returns an array of up to 100 receipts, newest insertion first. Each carries schema_version 1, workload, requested, enforced, status, exit_code, wait_s, elapsed_s and finished (Unix seconds). Status can be completed, failed, signal, cancelled, timeout, interrupted or launch_failed. Optional fields include sample, cpu_s, peak_bytes, mean_rss_bytes, rss_samples, major_faults, read_bytes and write_bytes. Treat absent measurements as unknown. Child exit codes are raw, including negative Linux signals. An interrupted wrapper may have no exit code for the child.
 
-### Development additions
+### RC2 additions
 
 `zen doctor --json` adds `inventory_available` and `recommendations`. If inventory is available, `tree_metric` names the memory basis, `tree_interval_s` the observation interval, and `skipped_processes` the number of listed entries missing from the final sample. `trees` contains PID-free groups with kind, processes, measured, memory_bytes, root_bytes, descendant_bytes, cpu_pct and cpu_measured. CPU uses 100% per logical core. `groups` aggregates by recognized root kind. `since_baseline` is null without a compatible marker. Otherwise it reports the reference timestamp, changes in available and usable MiB, CPU percentage points and group changes. Missing memory coverage yields a null group delta. Windows review uses `review_evidence_available`, `review_count` and `review_observations`. These fields never authorize action.
 

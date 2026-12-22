@@ -1,6 +1,6 @@
 # Where did the memory go?
 
-A launcher can stay small while its workers grow. From this checkout, use `python -m zen` instead of `zen` if you haven't installed the development build.
+A launcher can stay small while its workers grow. From this checkout, use `python -m zen` instead of `zen` if you haven't installed the RC2 wheel.
 
 1. Run `zen history --baseline` once when your machine feels responsive. You choose the reference. Zen cannot judge whether the desktop felt fast.
 2. On Windows, optionally run `zen history --record` while agents have active helpers. This saves another observation without replacing your reference.

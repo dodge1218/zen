@@ -1,5 +1,7 @@
 # Optional TaskRail and Zen example
 
+Start with the [published v1 CLI contract](TASKRAIL-V1.md). The adapter looks for native executables in absolute PATH entries only. Use trusted directories and absolute worker paths. No automatic discovery by production TaskRail has been established.
+
 [The adapter](../examples/taskrail_zen.py) is a separate Python script. Neither package loads it. Both CLIs work independently. Invoke it only in a trusted, initialized TaskRail workspace, with trusted `taskrail` and `zen` executables on PATH on the execution host. It uses subprocesses, not shared storage, SDKs, providers or a background service. No model call is part of admission.
 
 ## What can be decided
