@@ -28,3 +28,13 @@ The newline JSON-RPC implementation negotiates 2025-06-18, 2025-03-26 or 2024-11
 TaskRail can constrain agent spend and verify results. Keep financial admission separate. If TaskRail allows four calls and Zen estimates two workers, submit at most two immediately and defer or queue the others within the authorized task. Recheck budgets just before starting work and account for wall time spent waiting. Independent systems cannot atomically commit both budgets. Never infer economic authorization from host capacity. No dependency runs between the projects.
 
 A local Windows integration check queued the installed TaskRail deterministic benchmark verifier. It completed with exit 0 after a 0.297 s admission wait and 1.079 s elapsed. The receipt saw a roughly 4.7 MiB launcher and 0.0 CPU seconds. The verifier did real work in descendants. This is a concrete reason to supply your own whole-job estimates and avoid attributing an entire agent session to a launcher receipt.
+
+## Optional TaskRail contract
+
+Keep this disabled by default. For substantial local tasks only, the launcher can invoke Zen as a subprocess on the execution host. No shared library or model call is needed.
+
+* Call `zen check --mib M --cores C --workers N --json` once with a bounded timeout. Validate schema_version 1 and the exit status. A fit offers an advisory upper bound. Wait or shrink the batch on 75. If opted in and output is absent, invalid, or unavailable, report unknown and defer. Without the integration TaskRail keeps its normal behavior.
+* For independently submitted jobs, wrap the authorized foreground command in `zen queue` with a shared pool. A check alone cannot coordinate. Recheck economic authorization at actual dispatch. Preserve the child's exit code and consult receipts before retrying.
+* Run separately on each authorized Windows or Linux host. Never share the database between machines or between WSL and Windows. Do not deploy to another machine as part of a check.
+
+[Copyable agent instruction](AGENT-INSTRUCTION.md)

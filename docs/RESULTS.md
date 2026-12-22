@@ -46,3 +46,23 @@ To collect new results on a quiet Windows machine with ample headroom, run `pyth
 ## What would justify stronger claims
 
 Measure the same builds, proof jobs or model runs in an isolated constrained VM, with peak process-tree memory, swap deltas, PSI duration, failures and benchmark validity defined before running. Compare eager, static and adaptive dispatch at equal peak allowance. A real time-saving case needs enough avoided retries to outweigh the queue delay. No avoided compute hours, interventions, hardware purchases, cloud rental or cash savings were demonstrated here.
+
+## Two independent verifiers
+
+One practical Windows check on 21 December used the installed RC with TaskRail's deterministic test-suite and benchmark-replay contracts. No inference or synthetic host pressure. An empty private queue was shared between two separate submissions. Each declared 128 MiB, 0.1 core, a 4096 MiB RAM reserve, a 0.5-core CPU reserve and the same 192 MiB pool. The allowance was chosen to exercise the conflict path. It represents policy, with no claim that either job physically needed 128 MiB.
+
+| Submission | Result | Wait s | Child elapsed s |
+|---|---|---:|---:|
+| Unit suite | Completed, exit 0 | 0.2923 | 2.932 |
+| Replay while suite held a ticket | Timed out, Zen exit 75 | 0.2946 | 0 |
+| Identical replay after release | Completed, exit 0 | 0.2977 | 0.659 |
+
+The running ticket was visible immediately before and after the refusal. At that sample Zen saw 8,397 MiB usable and 84.6% CPU busy across 14 logical processors. Host headroom alone allowed both requests. The pool had only 64 MiB left. The timeout receipt contained no child exit code. After release the same immediate submission passed. The sequence took 5.29 seconds. This demonstrates a conflicting declared allocation being refused. Neither actual memory exhaustion nor a failed job was observed.
+
+To repeat with existing authorized TaskRail contracts, use the same local state and the same flags in separate terminals. Give the first invocation a 10-second wait. While it holds its reservation, submit the second with zero wait and retry that identical submission after the first finishes. Replace TASK_ID with the appropriate local contract. On a fast host the first may finish too soon to test overlap.
+
+```sh
+zen queue --mib 128 --pool-mib 192 --cores 0.1 --reserve-cores 0.5 --wait 0 -- taskrail verify --task TASK_ID
+```
+
+[Sanitized observations](../bench/coordination.json) accompany this one-off check. It is separate from the frozen timing study above.

@@ -1,6 +1,6 @@
 # Zen 0.2.0rc1 release notes
 
-Local candidate for testing. No published version or hosted CI pass is implied. The [changelog](../CHANGELOG.md) lists compatibility changes and the [operator guide](OPERATIONS.md) covers upgrade, removal and recovery.
+Local candidate for testing. [Proposed GitHub prerelease text](GITHUB-RELEASE.md) and [independent launcher check](RESULTS.md#two-independent-verifiers). No published version or hosted CI pass is implied. The [changelog](../CHANGELOG.md) lists compatibility changes and the [operator guide](OPERATIONS.md) covers upgrade, removal and recovery.
 
 ## What changed
 

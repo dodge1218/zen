@@ -1,6 +1,12 @@
 # Zen
 
-**Check how many workers fit before another build, proof or local model competes with your desktop.** Zen samples the host, explains what limits the next job and can make independent launchers wait their turn. Existing jobs keep their priorities. No daemon, account, telemetry, model call or runtime package dependencies.
+**Share a memory allowance across separate terminals, agents and local compute jobs.** Zen checks host headroom and can make new foreground jobs wait. Existing jobs keep their priorities. No daemon, account, telemetry or model call is required.
+
+**One launcher?** Use its worker limit. A fixed cap matched Zen's constrained payload peaks and finished faster in our tests.
+
+**Several independent launchers?** Give each the same local Zen queue and allowance. In a [Windows test](docs/RESULTS.md#two-independent-verifiers), Zen deferred the second of two 128 MiB requests under a 192 MiB pool. The identical command ran after the first finished.
+
+These are cooperative declarations. Zen does not enforce actual memory use. We measured no general speedup. Compared with a fixed cap, Zen added a median 1.43–1.74 seconds per three-job batch across the three fixtures. Each waiting launcher has a cost.
 
 Local release candidate · Python 3.10+ · [MIT](LICENSE) · [Measurements](docs/RESULTS.md) · [Linux commands](docs/LINUX.md) · [Agent setup](docs/AGENTS.md)
 
@@ -69,7 +75,13 @@ flowchart TD
 
 `zen` reads counters only. `zen doctor` adds local detail. For automation use `zen status --json` or `zen check --json --mib N`. Exit 75 means defer a requested batch or queue timeout. Exit 2 indicates invalid input or unavailable state. A queued child can return its own exit code. Use receipts to distinguish these cases.
 
+## Before relying on Zen
+
+Receipts measure the root process and may miss the worker tree. Check GPU memory separately. An interrupted launch handoff can require [manual recovery](docs/OPERATIONS.md#admission-and-recovery). Live Linux systemd limits, Docker operations and swap cycling remain unverified. See [safety boundaries](docs/SAFETY.md) before using Linux management commands.
+
 ## Give this prompt to your agent
+
+For a standing instruction use the [short agent snippet](docs/AGENT-INSTRUCTION.md).
 
 > Read the Zen README and docs/AGENTS.md in this checkout. Use a dedicated virtual environment. Run zen status --json and check the proposed workers using their peak memory and CPU estimates. Report unknowns and how many fit. Reserve only for foreground commands I've authorized. Leave existing processes, services, swap and client configuration alone.
 

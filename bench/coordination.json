@@ -1,0 +1,94 @@
+{
+  "initial_fit": 1,
+  "active_before": true,
+  "active_after": true,
+  "exits": [
+    0,
+    75,
+    0
+  ],
+  "wall_s": 5.29,
+  "receipts": [
+    {
+      "schema_version": 1,
+      "workload": "replay",
+      "requested": {
+        "mib": 128,
+        "cores": 0.1,
+        "reserve_mib": 4096,
+        "reserve_cores": 0.5,
+        "pool_mib": 192
+      },
+      "enforced": false,
+      "status": "completed",
+      "exit_code": 0,
+      "sample": {
+        "platform": "win32",
+        "usable_mib": 8439,
+        "cores": 14,
+        "cpu_busy_pct": 86.0,
+        "swap_pages_s": null
+      },
+      "cpu_s": 0.015625,
+      "peak_bytes": 4878336,
+      "read_bytes": 3209,
+      "write_bytes": 0,
+      "rss_samples": 5,
+      "mean_rss_bytes": 3210444,
+      "wait_s": 0.2977,
+      "elapsed_s": 0.659
+    },
+    {
+      "schema_version": 1,
+      "workload": "suite",
+      "requested": {
+        "mib": 128,
+        "cores": 0.1,
+        "reserve_mib": 4096,
+        "reserve_cores": 0.5,
+        "pool_mib": 192
+      },
+      "enforced": false,
+      "status": "completed",
+      "exit_code": 0,
+      "sample": {
+        "platform": "win32",
+        "usable_mib": 8468,
+        "cores": 14,
+        "cpu_busy_pct": 86.0,
+        "swap_pages_s": null
+      },
+      "cpu_s": 0.0,
+      "peak_bytes": 4882432,
+      "read_bytes": 3209,
+      "write_bytes": 0,
+      "rss_samples": 16,
+      "mean_rss_bytes": 4236800,
+      "wait_s": 0.2923,
+      "elapsed_s": 2.932
+    },
+    {
+      "schema_version": 1,
+      "workload": "replay",
+      "requested": {
+        "mib": 128,
+        "cores": 0.1,
+        "reserve_mib": 4096,
+        "reserve_cores": 0.5,
+        "pool_mib": 192
+      },
+      "enforced": false,
+      "status": "timeout",
+      "exit_code": null,
+      "sample": {
+        "platform": "win32",
+        "usable_mib": 8397,
+        "cores": 14,
+        "cpu_busy_pct": 84.6,
+        "swap_pages_s": null
+      },
+      "wait_s": 0.2946,
+      "elapsed_s": 0
+    }
+  ]
+}
